@@ -30,6 +30,32 @@ How it works
   case-insensitively) are left out. ``grade`` is the overall line item some launch
   paths add next to the per-criterion ones.
 
+Learner score report
+--------------------
+
+``GET /api/edl/v1/learner-scores/<course_id>/`` returns the signed-in learner's
+auto (Muzzy Lane) and manual (ORA) assessment results for the course, for a
+widget on the Progress page. Course staff can call
+``GET /api/edl/v1/learner-scores/<course_id>/<student_id>/`` for a learner's
+Progress page, and "View this course as" a specific learner returns that
+learner's results.
+
+* **Flag**: the ``edl_plugin.learner_scores`` course waffle flag, off by default.
+  Turn it on for a course or an organization in Django admin (Waffle flag course
+  or org overrides). While it is off the endpoint returns
+  ``{"enabled": false, "groups": []}``.
+* **Access**: signed in (JWT or session), able to load the course, and enrolled
+  (course staff are exempt). Another user's id gets 404 unless the caller is
+  course staff. The response holds no names, emails or class counts.
+* **States**: ``scored``, ``waiting``, ``not_attempted``, ``cancelled`` (a manual
+  submission staff removed, no scores and no result) and ``hidden``.
+* **Content**: only blocks the learner can see (``get_course_blocks``). Scores
+  are hidden (``state: "hidden"``) while the Show Results setting hides them.
+* **Scores**: the latest stored score, from the same functions as the staff
+  reports. Demonstrated at or above ``EDL_AUTO_ASSESSMENT_THRESHOLD``. Manual
+  results come from ``ora-criterion-scores-report`` (0.4.0 or later). Without it
+  the endpoint returns auto results only.
+
 Installation
 ------------
 

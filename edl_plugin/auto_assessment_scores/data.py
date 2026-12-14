@@ -44,7 +44,7 @@ def _excluded_labels():
     return {str(label).strip().lower() for label in labels}
 
 
-def get_columns(course_key):
+def get_columns(course_key, course=None):
     """
     Return one column per distinct criterion label of each Muzzy Lane block.
 
@@ -58,13 +58,18 @@ def get_columns(course_key):
     this program the course is the competency, the subsection the sub
     competency and the criterion the sub sub competency.
 
+    ``course`` is the course block loaded with all its descendants. It is
+    loaded from the modulestore when it is not given.
+
     Returns ``[{"competency", "block_id", "assessment", "criterion", "line_item_ids"}]``.
     """
     # Imported here so the module loads (and unit tests run) outside edx-platform.
     from lti_consumer.models import LtiAgsLineItem, LtiConfiguration  # pylint: disable=import-outside-toplevel
-    from xmodule.modulestore.django import modulestore  # pylint: disable=import-outside-toplevel
 
-    course = modulestore().get_course(course_key, depth=None)
+    if course is None:
+        from xmodule.modulestore.django import modulestore  # pylint: disable=import-outside-toplevel
+
+        course = modulestore().get_course(course_key, depth=None)
     if course is None:
         return []
 
@@ -195,6 +200,44 @@ def get_cells(columns, users, threshold):
             if block_id not in block_dates or timestamp > block_dates[block_id]:
                 block_dates[block_id] = timestamp
     return cells, dates
+
+
+def _external_ids(users):
+    """Return ``{normalised external id: user id}`` for the LTI external ids of ``users``."""
+    from openedx.core.djangoapps.external_user_ids.models import ExternalId  # pylint: disable=import-outside-toplevel
+
+    return {
+        _norm(external_user_id): user_id
+        for user_id, external_user_id in ExternalId.objects.filter(
+            external_id_type__name="lti", user__in=users
+        ).values_list("user_id", "external_user_id")
+    }
+
+
+def get_pending_blocks(columns, user):
+    """
+    Return the block ids of ``columns`` where ``user`` has any score row, graded or not.
+
+    ``get_cells`` reads fully graded scores only. A block with a score row but no
+    graded cell is one the tool has not finished grading (the learner sees it as
+    waiting).
+    """
+    from lti_consumer.models import LtiAgsScore  # pylint: disable=import-outside-toplevel
+
+    if not columns:
+        return set()
+    external_ids = _external_ids([user])
+    if not external_ids:
+        return set()
+    wanted = set()
+    for external in external_ids:
+        wanted.add(external)
+        wanted.add(external.replace("-", ""))
+    block_by_line_item = {i: column["block_id"] for column in columns for i in column["line_item_ids"]}
+    line_item_ids = LtiAgsScore.objects.filter(
+        line_item_id__in=list(block_by_line_item), user_id__in=wanted,
+    ).values_list("line_item_id", flat=True)
+    return {block_by_line_item[line_item_id] for line_item_id in line_item_ids}
 
 
 def get_attempt_counts(columns, course_key):

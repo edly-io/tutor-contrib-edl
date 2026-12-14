@@ -17,6 +17,7 @@ Unreleased
 Added
 =====
 
+* Add the learner score endpoint ``GET /api/edl/v1/learner-scores/<course_id>/`` (and ``.../<student_id>/`` for course staff) with one learner's auto and manual assessment results for the Progress page. Off by default behind the ``edl_plugin.learner_scores`` course waffle flag.
 * Add an "Attempt date" column (for example "Oct 20, 2026", in the viewer's browser time zone) as the first column of every assessment in the Auto Assessments table and CSV.
 * Add ``attempted`` and ``total`` (learners with a graded attempt, and all active enrollees, over the whole course) to each ``assessments`` item of the data JSON.
 * Add a "Clear filters" button while a search is active, a "Showing X of Y learners" count line and a "No learners match" empty state.

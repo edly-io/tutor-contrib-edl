@@ -38,7 +38,9 @@ class _Rows(list):
     def order_by(self, *fields):
         return _Rows(sorted(self, key=lambda r: getattr(r, fields[0])))
 
-    def values_list(self, *fields):
+    def values_list(self, *fields, flat=False):
+        if flat:
+            return [getattr(r, fields[0]) for r in self]
         return [tuple(getattr(r, f) for f in fields) for r in self]
 
 
