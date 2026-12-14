@@ -395,3 +395,54 @@ def test_payload_course_threshold_and_empty_groups(monkeypatch, settings):
 
 def test_jump_url_reverses_jump_to(monkeypatch):
     assert service.jump_url(COURSE_KEY, "a1") == "https://lms.example.org/courses/{}/jump_to/a1".format(COURSE_KEY)
+
+
+# --- capstones ------------------------------------------------------------------------
+
+def test_unattempted_capstones_are_hidden_but_other_capstones_stay(monkeypatch):
+    skill = _lti("a1", "ASSESSMENT: Listen Actively")
+    skill_open = _lti("a2", "ASSESSMENT: Focus on Solutions")
+    cap_untouched = _lti("a3", "Collaboration Capstone - IT")
+    cap_scored = _lti("a4", "Collaboration CAPSTONE - Healthcare")
+    cap_pending = _lti("a5", "Collaboration Capstone - Construction")
+    course = _course(_seq("s1", "Skills", skill, skill_open), _seq("s2", "Capstones", cap_untouched, cap_scored, cap_pending))
+    _install_auto(
+        monkeypatch, course, [(1, "a1"), (2, "a2"), (3, "a3"), (4, "a4"), (5, "a5")],
+        [_item(10, 1, "A"), _item(20, 2, "B"), _item(30, 3, "C"), _item(40, 4, "D"), _item(50, 5, "E")],
+        [_score(40, EXT, 90, 100), _score(50, EXT, None, None, progress="Pending")],
+    )
+    _visible(monkeypatch, "a1", "a2", "a3", "a4", "a5")
+    _no_ora(monkeypatch)
+
+    items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")["assessments"]
+
+    assert [(item["id"], item["state"]) for item in items] == [
+        ("a1", "not_attempted"), ("a2", "not_attempted"), ("a4", "scored"), ("a5", "waiting"),
+    ]
+
+
+def test_group_disappears_when_only_unattempted_capstones_are_left(monkeypatch):
+    capstone = _ora("m1", "Final Capstone")
+    course = _course(_seq("s1", "Capstone", capstone))
+    _visible(monkeypatch, "m1")
+    _fake_ora(monkeypatch, [
+        {"block_id": "m1", "state": "not_attempted", "submitted_at": None, "scored_at": None,
+         "criteria": [{"title": "Reflects", "description": "", "demonstrated": None}]},
+    ])
+
+    assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
+
+
+def test_manual_capstone_with_a_submission_stays(monkeypatch):
+    capstone = _ora("m1", "Final Capstone")
+    course = _course(_seq("s1", "Capstone", capstone))
+    _visible(monkeypatch, "m1")
+    submitted = datetime(2026, 10, 20, 11, 2, 10, tzinfo=timezone.utc)
+    _fake_ora(monkeypatch, [
+        {"block_id": "m1", "state": "waiting", "submitted_at": submitted, "scored_at": None,
+         "criteria": [{"title": "Reflects", "description": "", "demonstrated": None}]},
+    ])
+
+    items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "manual")["assessments"]
+
+    assert [item["id"] for item in items] == ["m1"]

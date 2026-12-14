@@ -26,6 +26,7 @@ AUTO_CATEGORY = "lti_consumer"
 MANUAL_CATEGORY = "openassessment"
 SUBSECTION_CATEGORY = "sequential"
 LTI_1P3 = "lti_1p3"
+CAPSTONE_WORD = "capstone"
 
 
 def _ora_learner():
@@ -193,6 +194,11 @@ def manual_assessments(course, student, pairs, threshold):
     return entries
 
 
+def is_unattempted_capstone(entry):
+    """Return whether ``entry`` is a capstone (its title has the word "capstone") the learner has not attempted."""
+    return entry["state"] == summary.STATE_NOT_ATTEMPTED and CAPSTONE_WORD in entry["title"].lower()
+
+
 def build_payload(course, student, is_staff_view):
     """
     Return the response body for ``student`` in ``course``.
@@ -212,6 +218,7 @@ def build_payload(course, student, is_staff_view):
         group = summary.build_group(kind, [
             summary.build_assessment(entry, hidden=not results_available(block, is_staff_view))
             for block, entry in entries
+            if not is_unattempted_capstone(entry)
         ])
         if group is not None:
             groups.append(group)

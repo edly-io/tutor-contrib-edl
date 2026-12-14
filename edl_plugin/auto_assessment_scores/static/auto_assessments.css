@@ -97,7 +97,7 @@
 .edl-aa [tabindex]:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
 
 /* ---- Table base ----
-   Fixed layout: the learner (200px) and date (96px) columns are set by <col>,
+   Fixed layout: the learner (200px) and date (128px) columns are set by <col>,
    the criterion columns share the rest equally. JS sets an inline min-width so
    many assessments scroll sideways instead of squeezing the criteria.
    Cells carry a LEFT border so a group's first column can swap it for the stronger rule. */
@@ -114,7 +114,7 @@
 }
 .edl-aa-table tbody tr:last-child > * { border-bottom: 0; }
 .edl-aa-col-learner { width: 200px; }
-.edl-aa-col-date { width: 96px; }
+.edl-aa-col-date { width: 128px; }
 
 /* ---- Header ---- */
 .edl-aa-table thead th { background: #fff; color: #374151; }
@@ -126,7 +126,9 @@
   overflow-wrap: anywhere;
 }
 /* The assessment title stays in view beside the learner column while the table scrolls sideways. */
-.edl-aa-group-title { display: inline-block; position: sticky; left: 216px; }
+.edl-aa-group-text { position: sticky; left: 216px; display: inline-block; }
+.edl-aa-group-title { display: block; }
+.edl-aa-goal { margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.35; color: #374151; }
 .edl-aa-criterion {
   font-size: 13px;
   font-weight: 500 !important;
@@ -175,6 +177,10 @@ thead .edl-aa-sticky { z-index: 2; vertical-align: bottom; font-size: 13px; font
 /* ---- Attempt Date column (first column of every assessment) ---- */
 .edl-aa-table td.edl-aa-date { color: #374151; font-size: 13px; background: none; font-variant-numeric: tabular-nums; }
 .edl-aa-date-note { font-size: 12px; color: #4B5563; margin-top: 2px; }
+.edl-aa-date .edl-aa-chip { margin-bottom: 4px; }
+.edl-aa-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.edl-aa-chip-passed { background: #E7F5EC; color: #14532D; }
+.edl-aa-chip-not-yet { background: #FDF1E1; color: #7A3A00; }
 
 /* Row hover. Status cells keep their tint. */
 .edl-aa-table tbody tr:hover > td:not(.edl-aa-demonstrated):not(.edl-aa-not-demonstrated),

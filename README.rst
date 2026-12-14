@@ -20,7 +20,10 @@ How it works
   repeats the competency (the course title) above each criterion, row 2 the
   assessment name, and row 3 holds ``Learner, Username, Email`` and the criteria
   names. The table shows the course name in its heading and the assessment and
-  criterion as two header rows. A learner with no attempt in an assessment gets one
+  criterion as two header rows, with the goal line under each assessment title. The
+  first column of an assessment is **Skill status**: **Passed** (every criterion
+  Demonstrated) or **Not Yet Passed** (any criterion not) over the attempt date.
+  A learner with no attempt in an assessment gets one
   merged "No attempt yet" cell. Dates read like ``Oct 20, 2026``.
 * **Cells**: ``87% (Demonstrated)`` or ``53% (Not demonstrated)``. Demonstrated at
   or above ``EDL_AUTO_ASSESSMENT_THRESHOLD`` (default 75). Blank means no fully
@@ -51,6 +54,10 @@ learner's results.
   submission staff removed, no scores and no result) and ``hidden``.
 * **Content**: only blocks the learner can see (``get_course_blocks``). Scores
   are hidden (``state: "hidden"``) while the Show Results setting hides them.
+* **Capstones**: an assessment whose title contains the word "capstone" (any
+  case) is left out of the response while the learner has not attempted it. Once
+  it has any other state it is listed like the rest. The staff tables are not
+  affected.
 * **Scores**: the latest stored score, from the same functions as the staff
   reports. Demonstrated at or above ``EDL_AUTO_ASSESSMENT_THRESHOLD``. Manual
   results come from ``ora-criterion-scores-report`` (0.4.0 or later). Without it
