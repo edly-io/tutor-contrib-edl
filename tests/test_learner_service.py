@@ -305,6 +305,7 @@ def test_cancelled_manual_submission_has_no_scores_or_result(monkeypatch):
     submitted = datetime(2026, 10, 20, 11, 2, 10, tzinfo=timezone.utc)
     _fake_ora(monkeypatch, [
         {"block_id": "m1", "state": "cancelled", "submitted_at": submitted, "scored_at": None,
+         "cancelled_at": submitted + timedelta(days=2),
          "criteria": [{"title": "Paraphrasing", "description": "Paraphrases concerns", "demonstrated": None},
                       {"title": "Summarizing", "description": "", "demonstrated": None}]},
         {"block_id": "m2", "state": "scored", "submitted_at": submitted, "scored_at": submitted,
@@ -316,6 +317,7 @@ def test_cancelled_manual_submission_has_no_scores_or_result(monkeypatch):
     item = group["assessments"][0]
     assert item["state"] == "cancelled"
     assert (item["result"], item["scored_at"], item["demonstrated"]) == (None, None, 0)
+    assert item["cancelled_at"] == "2026-10-22T11:02:10Z"
     assert item["criteria"] == [
         {"title": "Paraphrasing", "description": "Paraphrases concerns", "percent": None, "demonstrated": None},
         {"title": "Summarizing", "description": "", "percent": None, "demonstrated": None},

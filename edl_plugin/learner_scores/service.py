@@ -95,7 +95,7 @@ def jump_url(course_key, block_id):
     return getattr(settings, "LMS_ROOT_URL", "").rstrip("/") + path
 
 
-def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None, scored_at=None):
+def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None, scored_at=None, cancelled_at=None):
     block_id = str(block.location)
     return {
         "id": block_id,
@@ -107,6 +107,7 @@ def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None,
         "state": state,
         "submitted_at": submitted_at,
         "scored_at": scored_at,
+        "cancelled_at": cancelled_at,
         "criteria": criteria,
     }
 
@@ -193,6 +194,7 @@ def manual_assessments(course, student, pairs, threshold):
         entries.append((block, _entry(
             course.id, block, subsection, result["state"], criteria,
             submitted_at=result["submitted_at"], scored_at=result["scored_at"],
+            cancelled_at=result.get("cancelled_at"),
         )))
     return entries
 

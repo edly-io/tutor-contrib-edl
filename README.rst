@@ -21,8 +21,8 @@ How it works
   assessment name, and row 3 holds ``Learner, Username, Email`` and the criteria
   names. The table shows the course name in its heading and the assessment and
   criterion as two header rows, with the goal line under each assessment title. The
-  first column of an assessment is **Skill status**: **Passed** (every criterion
-  Demonstrated) or **Not Yet Passed** (any criterion not) over the attempt date.
+  first column of an assessment is **Skill status**: **Demonstrated** (every criterion
+  Demonstrated) or **Not Yet** (any criterion not) over the attempt date.
   A learner with no attempt in an assessment gets one
   merged "No attempt yet" cell. Dates read like ``Oct 20, 2026``.
 * **Cells**: ``87% (Demonstrated)`` or ``53% (Not demonstrated)``. Demonstrated at

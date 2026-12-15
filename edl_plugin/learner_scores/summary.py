@@ -61,7 +61,7 @@ def build_assessment(entry, hidden=False):
     Return the response item for one assessment.
 
     ``entry`` is ``{"id", "title", "sub_competency": {"id", "title"}, "url", "state",
-    "submitted_at", "scored_at", "criteria"}``. ``criteria`` is a list of
+    "submitted_at", "scored_at", "cancelled_at", "criteria"}``. ``cancelled_at`` is optional. ``criteria`` is a list of
     ``{"title", "description", "percent", "demonstrated"}``, or ``None`` when the
     criteria are not known yet (an auto assessment nobody has launched).
 
@@ -81,6 +81,7 @@ def build_assessment(entry, hidden=False):
         "state": STATE_HIDDEN if hidden and entry["state"] in HIDDEN_STATES else entry["state"],
         "submitted_at": iso(entry.get("submitted_at")),
         "scored_at": None if hidden else iso(entry.get("scored_at")),
+        "cancelled_at": iso(entry.get("cancelled_at")),
         "url": entry["url"],
         "criteria_total": len(criteria) if known else None,
         "demonstrated": None if hidden else sum(1 for flag in flags if flag is True),

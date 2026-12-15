@@ -6,15 +6,15 @@
 
   var PAGE_SIZES = [10, 25, 50];
   var NO_ATTEMPT = 'No attempt yet';
-  var PASSED = 'Passed';
-  var NOT_YET_PASSED = 'Not Yet Passed';
+  var PASSED = 'Demonstrated';
+  var NOT_YET_PASSED = 'Not Yet';
   var INTRO = 'A competency is represented as a course. Each course has multiple sections, and each section has a sub-competency. Each sub-competency is evaluated against multiple criteria. Below is the breakdown of the result for every criterion.';
   var BASE_TITLE = 'Auto Assessments';
   var FONT_LINK_ID = 'edl-inter-font';
   var FONT_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
   // Column widths in px, used for the table's minimum width so many assessments scroll sideways.
   var LEARNER_WIDTH = 200;
-  var DATE_WIDTH = 128;  // holds the Passed / Not Yet Passed chip
+  var DATE_WIDTH = 128;  // holds the Demonstrated / Not Yet chip
   var CRITERION_MIN_WIDTH = 136;
 
   var state = {page: 1, pageSize: 10, q: '', assessment: '', loaded: false, requestId: 0, timer: null, courseName: ''};
@@ -152,7 +152,7 @@
     return box;
   }
 
-  // Passed when every criterion is demonstrated, Not Yet Passed when any is not, none while some have no score.
+  // Demonstrated when every criterion is demonstrated, Not Yet when any is not, none while some have no score.
   function skillResult(cells) {
     if (cells.some(function (cell) { return cell !== null && cell.status !== 'demonstrated'; })) {
       return NOT_YET_PASSED;
