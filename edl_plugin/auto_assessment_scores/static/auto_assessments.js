@@ -241,6 +241,7 @@
       row1.appendChild(group);
 
       var dateHead = el('th', 'edl-aa-date-head edl-aa-group-start', 'Skill status');
+      dateHead.setAttribute('aria-label', 'Skill status and attempt date');
       dateHead.scope = 'col';
       row2.appendChild(dateHead);
       for (var n = block.start; n < block.start + block.count; n += 1) {
