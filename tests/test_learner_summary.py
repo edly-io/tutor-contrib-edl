@@ -103,6 +103,18 @@ def test_build_assessment_hidden_removes_every_score():
     assert [(c["percent"], c["demonstrated"]) for c in item["criteria"]] == [(None, None), (None, None)]
 
 
+@pytest.mark.parametrize("state, expected", [
+    ("scored", "hidden"),
+    ("waiting", "hidden"),
+    ("not_attempted", "not_attempted"),
+    ("cancelled", "cancelled"),
+])
+def test_build_assessment_hidden_only_replaces_scored_and_waiting(state, expected):
+    item = summary.build_assessment(_entry([_crit(None)], state=state), hidden=True)
+
+    assert item["state"] == expected
+
+
 def test_build_overview_counts():
     assessments = [
         summary.build_assessment(_entry([_crit(True), _crit(False), _crit(None)], subsection="s1")),
