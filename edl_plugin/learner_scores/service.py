@@ -124,7 +124,8 @@ def auto_assessments(course, student, pairs, threshold):
         return []
     wanted = {str(block.location) for block, _subsection in pairs}
     columns = [c for c in auto_data.get_columns(course.id, course=course) if c["block_id"] in wanted]
-    cells, dates = auto_data.get_cells(columns, [student], threshold)
+    external_ids = auto_data.external_ids_for([student])
+    cells, dates = auto_data.get_cells(columns, [student], threshold, external_ids=external_ids)
     user_cells, user_dates = cells[student.id], dates[student.id]
 
     criteria_by_block = {}
@@ -138,7 +139,9 @@ def auto_assessments(course, student, pairs, threshold):
         })
         if cell is not None:
             scored.add(column["block_id"])
-    pending = auto_data.get_pending_blocks([c for c in columns if c["block_id"] not in scored], student)
+    pending = auto_data.get_pending_blocks(
+        [c for c in columns if c["block_id"] not in scored], student, external_ids=external_ids,
+    )
 
     entries = []
     for block, subsection in pairs:

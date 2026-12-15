@@ -294,10 +294,11 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
     monkeypatch.setattr(service.auto_data, "get_columns", lambda key, course=None: [
         {"competency": "Course", "block_id": "a1", "assessment": "Auto", "criterion": "C1", "line_item_ids": [1]},
     ])
-    monkeypatch.setattr(service.auto_data, "get_cells", lambda columns, users, threshold: (
+    monkeypatch.setattr(service.auto_data, "get_cells", lambda columns, users, threshold, external_ids=None: (
         {users[0].id: [{"percent": 80, "status": "demonstrated"}]}, {users[0].id: {}},
     ))
-    monkeypatch.setattr(service.auto_data, "get_pending_blocks", lambda columns, user: set())
+    monkeypatch.setattr(service.auto_data, "get_pending_blocks", lambda columns, user, external_ids=None: set())
+    monkeypatch.setattr(service.auto_data, "external_ids_for", lambda users: {})
     ora = SimpleNamespace(get_learner_assessments=lambda course, user, allowed, threshold: [
         {"block_id": "m1", "state": "not_attempted", "submitted_at": None, "scored_at": None,
          "criteria": [{"title": "Paraphrasing", "description": "", "demonstrated": None}]},

@@ -130,7 +130,7 @@ def learners_queryset(course_key, query=None):
     return users.order_by("username").select_related("profile").distinct()
 
 
-def get_cells(columns, users, threshold):
+def get_cells(columns, users, threshold, external_ids=None):
     """
     Return ``(cells, dates)`` for ``users``.
 
@@ -141,9 +141,11 @@ def get_cells(columns, users, threshold):
 
     Only fully graded scores with a usable maximum count. When several line
     items share a column label, the score with the latest timestamp wins.
+
+    ``external_ids`` is an optional ``external_ids_for(users)`` result, to avoid
+    reading the external ids again.
     """
     from lti_consumer.models import LtiAgsScore  # pylint: disable=import-outside-toplevel
-    from openedx.core.djangoapps.external_user_ids.models import ExternalId  # pylint: disable=import-outside-toplevel
 
     users = list(users)
     empty = {user.id: [None] * len(columns) for user in users}
@@ -151,11 +153,7 @@ def get_cells(columns, users, threshold):
     if not columns or not users:
         return empty, no_dates
 
-    user_by_external = {}
-    for user_id, external_user_id in ExternalId.objects.filter(
-        external_id_type__name="lti", user__in=users
-    ).values_list("user_id", "external_user_id"):
-        user_by_external[_norm(external_user_id)] = user_id
+    user_by_external = external_ids if external_ids is not None else external_ids_for(users)
     if not user_by_external:
         return empty, no_dates
 
@@ -202,7 +200,7 @@ def get_cells(columns, users, threshold):
     return cells, dates
 
 
-def _external_ids(users):
+def external_ids_for(users):
     """Return ``{normalised external id: user id}`` for the LTI external ids of ``users``."""
     from openedx.core.djangoapps.external_user_ids.models import ExternalId  # pylint: disable=import-outside-toplevel
 
@@ -214,19 +212,20 @@ def _external_ids(users):
     }
 
 
-def get_pending_blocks(columns, user):
+def get_pending_blocks(columns, user, external_ids=None):
     """
     Return the block ids of ``columns`` where ``user`` has any score row, graded or not.
 
     ``get_cells`` reads fully graded scores only. A block with a score row but no
     graded cell is one the tool has not finished grading (the learner sees it as
-    waiting).
+    waiting). ``external_ids`` is an optional ``external_ids_for([user])`` result.
     """
     from lti_consumer.models import LtiAgsScore  # pylint: disable=import-outside-toplevel
 
     if not columns:
         return set()
-    external_ids = _external_ids([user])
+    if external_ids is None:
+        external_ids = external_ids_for([user])
     if not external_ids:
         return set()
     wanted = set()
