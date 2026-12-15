@@ -198,8 +198,16 @@ def manual_assessments(course, student, pairs, threshold):
 
 
 def is_unattempted_capstone(entry):
-    """Return whether ``entry`` is a capstone (its title has the word "capstone") the learner has not attempted."""
-    return entry["state"] == summary.STATE_NOT_ATTEMPTED and CAPSTONE_WORD in entry["title"].lower()
+    """
+    Return whether ``entry`` is a capstone (its title has the word "capstone") the learner has not attempted.
+
+    An entry without known criteria (a graded LTI block nobody has launched) is never hidden.
+    """
+    return (
+        entry["state"] == summary.STATE_NOT_ATTEMPTED
+        and entry["criteria"] is not None
+        and CAPSTONE_WORD in entry["title"].lower()
+    )
 
 
 def build_payload(course, student, is_staff_view):

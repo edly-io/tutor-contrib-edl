@@ -19,7 +19,7 @@ Added
 
 * Keep the "not attempted" and "cancelled" states in the learner score response when Show Results hides results, so the learner still gets the link to the assessment. Only scored and waiting results become hidden.
 * Update the Auto Assessments table: a new overview text, the line "Goal: Score 75% or higher on each criterion below." under each assessment title, and a "Skill status" column (Passed or Not Yet Passed over the attempt date) in place of "Attempt date". The CSV is unchanged.
-* Leave an assessment out of the learner score response while it is a capstone (its title has the word "capstone") the learner has not attempted.
+* Leave an assessment out of the learner score response while it is a capstone (its title has the word "capstone") with known criteria that the learner has not attempted.
 * Add the learner score endpoint ``GET /api/edl/v1/learner-scores/<course_id>/`` (and ``.../<student_id>/`` for course staff) with one learner's auto and manual assessment results for the Progress page. Off by default behind the ``edl_plugin.learner_scores`` course waffle flag.
 * Add an "Attempt date" column (for example "Oct 20, 2026", in the viewer's browser time zone) as the first column of every assessment in the Auto Assessments table and CSV.
 * Add ``attempted`` and ``total`` (learners with a graded attempt, and all active enrollees, over the whole course) to each ``assessments`` item of the data JSON.
