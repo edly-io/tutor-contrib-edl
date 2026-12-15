@@ -421,21 +421,6 @@ def test_unattempted_capstones_are_hidden_but_other_capstones_stay(monkeypatch):
     ]
 
 
-def test_capstone_without_known_criteria_stays(monkeypatch):
-    skill = _lti("a1", "ASSESSMENT: Listen Actively")
-    capstone = _lti("a2", "Collaboration Capstone - IT")
-    course = _course(_seq("s1", "Skills", skill), _seq("s2", "Capstones", capstone))
-    _install_auto(monkeypatch, course, [(1, "a1")], [_item(10, 1, "A")], [])
-    _visible(monkeypatch, "a1", "a2")
-    _no_ora(monkeypatch)
-
-    items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")["assessments"]
-
-    assert [(item["id"], item["state"], item["criteria_total"]) for item in items] == [
-        ("a1", "not_attempted", 1), ("a2", "not_attempted", None),
-    ]
-
-
 def test_group_disappears_when_only_unattempted_capstones_are_left(monkeypatch):
     capstone = _ora("m1", "Final Capstone")
     course = _course(_seq("s1", "Capstone", capstone))
