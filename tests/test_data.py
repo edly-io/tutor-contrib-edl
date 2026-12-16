@@ -38,7 +38,9 @@ class _Rows(list):
     def order_by(self, *fields):
         return _Rows(sorted(self, key=lambda r: getattr(r, fields[0])))
 
-    def values_list(self, *fields):
+    def values_list(self, *fields, flat=False):
+        if flat:
+            return [getattr(r, fields[0]) for r in self]
         return [tuple(getattr(r, f) for f in fields) for r in self]
 
 
@@ -564,3 +566,74 @@ def test_build_report_without_filters_has_every_column_and_learner(report_calls)
     result = data.build_report(COURSE, 75)
     assert result["columns"] == TWO_BLOCKS
     assert [u["username"] for u in result["learners"]] == ["u1", "u2"]
+
+
+def test_get_columns_overall_course_text_keeps_only_the_grade_line(monkeypatch, settings):
+    settings.EDL_AUTO_ASSESSMENT_EXCLUDED_LABELS = ["grade"]
+    monkeypatch.setattr(data, "_overall_course_text", lambda: "critical thinking")
+    sub = _block("lti_consumer", "loc-a", "ASSESSMENT: Draw Conclusions")
+    capstone = _block("lti_consumer", "loc-b", "Critical Thinking Capstone")
+    no_grade = _block("lti_consumer", "loc-c", "ASSESSMENT: No grade line")
+    course = _block("course", "course", "CT-Auto Critical Thinking", children=[sub, capstone, no_grade])
+    cfgs = _Rows([SimpleNamespace(id=1, location="loc-a"), SimpleNamespace(id=2, location="loc-b"),
+                  SimpleNamespace(id=3, location="loc-c")])
+    _install(
+        monkeypatch, blocks=course,
+        line_items=[_item(1, 1, "grade"), _item(2, 1, "grade: Identify key details"), _item(3, 1, "grade"),
+                    _item(4, 2, "grade"), _item(5, 2, "grade: t Identifies core issues"),
+                    _item(6, 3, "grade: Only a criterion")],
+    )
+    monkeypatch.setattr(sys.modules["lti_consumer.models"].LtiConfiguration.objects, "filter", lambda **kw: cfgs)
+
+    columns = data.get_columns("course-key")
+
+    assert [(c["assessment"], c["criterion"], c["line_item_ids"], c.get("overall")) for c in columns] == [
+        ("ASSESSMENT: Draw Conclusions", "Overall score", [1, 3], True),
+        ("Critical Thinking Capstone", "grade: t Identifies core issues", [5], None),
+    ]
+
+
+def test_overall_course_text_reads_settings_outside_the_platform(monkeypatch, settings):
+    settings.EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT = "  Critical Thinking "
+    monkeypatch.setitem(sys.modules, "openedx.core.djangoapps.site_configuration", None)
+
+    assert data._overall_course_text() == "critical thinking"
+
+
+def test_get_columns_course_without_the_text_keeps_criteria(monkeypatch, settings):
+    settings.EDL_AUTO_ASSESSMENT_EXCLUDED_LABELS = ["grade"]
+    monkeypatch.setattr(data, "_overall_course_text", lambda: "critical thinking")
+    block = _block("lti_consumer", "loc-a", "ASSESSMENT: Listen")
+    course = _block("course", "course", "C-Auto Collaboration", children=[block])
+    cfgs = _Rows([SimpleNamespace(id=1, location="loc-a")])
+    _install(monkeypatch, blocks=course, line_items=[_item(1, 1, "grade"), _item(2, 1, "Asks")])
+    monkeypatch.setattr(sys.modules["lti_consumer.models"].LtiConfiguration.objects, "filter", lambda **kw: cfgs)
+
+    assert [c["criterion"] for c in data.get_columns("course-key")] == ["Asks"]
+
+
+def test_overall_course_text_prefers_site_configuration_then_settings(monkeypatch, settings):
+    settings.EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT = "From Settings"
+    helpers = types.ModuleType("openedx.core.djangoapps.site_configuration.helpers")
+    helpers.get_value = lambda name, default=None: "From Site"
+    package = types.ModuleType("openedx.core.djangoapps.site_configuration")
+    package.helpers = helpers
+    monkeypatch.setitem(sys.modules, "openedx.core.djangoapps.site_configuration", package)
+    monkeypatch.setitem(sys.modules, "openedx.core.djangoapps.site_configuration.helpers", helpers)
+
+    assert data._overall_course_text() == "from site"
+
+    helpers.get_value = lambda name, default=None: default
+    assert data._overall_course_text() == "from settings"
+
+
+def test_get_columns_overall_column_uses_only_the_grade_label(monkeypatch, settings):
+    settings.EDL_AUTO_ASSESSMENT_EXCLUDED_LABELS = ["grade", "total"]
+    monkeypatch.setattr(data, "_overall_course_text", lambda: "critical thinking")
+    block = _block("lti_consumer", "loc-a", "ASSESSMENT: Draw Conclusions")
+    course = _block("course", "course", "CT Critical Thinking", children=[block])
+    cfgs = _Rows([SimpleNamespace(id=1, location="loc-a")])
+    _install(monkeypatch, blocks=course, line_items=[_item(1, 1, "grade"), _item(2, 1, "total"), _item(3, 1, "Asks")])
+    monkeypatch.setattr(sys.modules["lti_consumer.models"].LtiConfiguration.objects, "filter", lambda **kw: cfgs)
+
+    assert [(c["criterion"], c["line_item_ids"]) for c in data.get_columns("course-key")] == [("Overall score", [1])]

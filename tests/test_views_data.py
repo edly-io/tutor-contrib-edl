@@ -124,6 +124,7 @@ def test_page_size_capped_and_invalid_values_ignored():
 def test_assessment_filter_limits_columns_but_not_dropdown():
     body = _get(assessment="b2")
     assert [c["criterion"] for c in body["columns"]] == ["C3"]
+    assert [c["overall"] for c in body["columns"]] == [False]
     assert [a["id"] for a in body["assessments"]] == ["b1", "b2"]
 
 

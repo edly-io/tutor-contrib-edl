@@ -4,7 +4,7 @@ from django.utils.translation import gettext as _
 %>
 <div class="edl-aa" data-csv-url="${section_data['csv_url']}" data-data-url="${section_data.get('data_url', '')}">
   <h2 class="edl-aa-title">${_("Auto Assessments")}</h2>
-  <p class="edl-aa-intro">${_("Scores for each learning criterion. A criterion is Demonstrated at {threshold}% or more.").format(threshold=section_data.get("threshold", 75))}</p>
+  <p class="edl-aa-intro">${_("A competency is represented as a course. Each course has multiple sections, and each section has a sub-competency. Each sub-competency is evaluated against multiple criteria. Below is the breakdown of the result for every criterion.")}</p>
   <%doc>Fallback for a browser without JavaScript. The script replaces it with the Download CSV button.</%doc>
   <a class="edl-aa-download edl-aa-download-fallback" href="${section_data['csv_url']}">${_("Download CSV")}</a>
   <div class="edl-aa-table-root"></div>
