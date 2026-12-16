@@ -17,7 +17,14 @@ Unreleased
 Added
 =====
 
-* Add the learner score endpoint ``GET /api/edl/v1/learner-scores/<course_id>/`` (and ``.../<student_id>/`` for course staff) with one learner's auto and manual assessment results for the Progress page. Off by default behind the ``edl_plugin.learner_scores`` course waffle flag.
+* Turn the learner score report on for every course and remove the ``edl_plugin.learner_scores`` flag.
+* Strip a leading ``grade:`` from auto criterion titles in the learner score report.
+* Add the overall score only mode: in a course whose title contains the ``EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT`` Site Configuration value, every auto assessment except a capstone shows one overall score and no criteria in the learner report and the Auto Assessments table (``overall`` on the assessment in the learner response).
+* Add ``cancelled_at`` (when course staff cancelled the submission) to each assessment of the learner score response. It is ``null`` for any other state.
+* Keep the "not attempted" and "cancelled" states in the learner score response when Show Results hides results, so the learner still gets the link to the assessment. Only scored and waiting results become hidden.
+* Update the Auto Assessments table: a new overview text, the line "Goal: Score 75% or higher on each criterion below." under each assessment title, and a "Skill status" column (Demonstrated or Not Yet over the attempt date) in place of "Attempt date". The CSV is unchanged.
+* Leave an assessment out of the learner score response while it is a capstone (its title has the word "capstone") the learner has not attempted.
+* Add the learner score endpoint ``GET /api/edl/v1/learner-scores/<course_id>/`` (and ``.../<student_id>/`` for course staff) with one learner's auto and manual assessment results for the Progress page.
 * Add an "Attempt date" column (for example "Oct 20, 2026", in the viewer's browser time zone) as the first column of every assessment in the Auto Assessments table and CSV.
 * Add ``attempted`` and ``total`` (learners with a graded attempt, and all active enrollees, over the whole course) to each ``assessments`` item of the data JSON.
 * Add a "Clear filters" button while a search is active, a "Showing X of Y learners" count line and a "No learners match" empty state.

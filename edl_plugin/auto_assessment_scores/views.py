@@ -129,6 +129,7 @@ def auto_assessment_scores_data(request, course_id):
                 "block_id": c["block_id"],
                 "assessment": c["assessment"],
                 "criterion": c["criterion"],
+                "overall": bool(c.get("overall")),
             }
             for c in columns
         ],

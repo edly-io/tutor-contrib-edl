@@ -20,7 +20,10 @@ How it works
   repeats the competency (the course title) above each criterion, row 2 the
   assessment name, and row 3 holds ``Learner, Username, Email`` and the criteria
   names. The table shows the course name in its heading and the assessment and
-  criterion as two header rows. A learner with no attempt in an assessment gets one
+  criterion as two header rows, with the goal line under each assessment title. The
+  first column of an assessment is **Skill status**: **Demonstrated** (every criterion
+  Demonstrated) or **Not Yet** (any criterion not) over the attempt date.
+  A learner with no attempt in an assessment gets one
   merged "No attempt yet" cell. Dates read like ``Oct 20, 2026``.
 * **Cells**: ``87% (Demonstrated)`` or ``53% (Not demonstrated)``. Demonstrated at
   or above ``EDL_AUTO_ASSESSMENT_THRESHOLD`` (default 75). Blank means no fully
@@ -40,10 +43,18 @@ widget on the Progress page. Course staff can call
 Progress page, and "View this course as" a specific learner returns that
 learner's results.
 
-* **Flag**: the ``edl_plugin.learner_scores`` course waffle flag, off by default.
-  Turn it on for a course or an organization in Django admin (Waffle flag course
-  or org overrides). While it is off the endpoint returns
-  ``{"enabled": false, "groups": []}``.
+* **Availability**: on for every course. There is no flag.
+* **Overall score only**: in a course whose title contains the text in the
+  ``EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT`` Site Configuration value (Django
+  admin, Site configuration, no deploy; falls back to the Django setting of the
+  same name), every auto assessment except a capstone (its title has the word
+  "capstone") shows one overall score instead of its criteria. The criteria
+  lines are left out and the ``grade`` line item becomes one criterion named
+  "Overall score", with ``"overall": true`` on the assessment. The same rule
+  applies to the Auto Assessments table, where each column also carries ``overall`` and the goal line reads "Goal: Score 75% or higher on the overall score." for it. With no text set nothing changes. The
+  match is case-insensitive.
+* **Labels**: a leading ``grade:`` is removed from auto criterion titles in the
+  learner report. The instructor table keeps labels as sent.
 * **Access**: signed in (JWT or session), able to load the course, and enrolled
   (course staff are exempt). Another user's id gets 404 unless the caller is
   course staff. The response holds no names, emails or class counts.
@@ -51,6 +62,10 @@ learner's results.
   submission staff removed, no scores and no result) and ``hidden``.
 * **Content**: only blocks the learner can see (``get_course_blocks``). Scores
   are hidden (``state: "hidden"``) while the Show Results setting hides them.
+* **Capstones**: an assessment whose title contains the word "capstone" (any
+  case) is left out of the response while the learner has not attempted it. Once
+  it has any other state it is listed like the rest. The staff tables are not
+  affected.
 * **Scores**: the latest stored score, from the same functions as the staff
   reports. Demonstrated at or above ``EDL_AUTO_ASSESSMENT_THRESHOLD``. Manual
   results come from ``ora-criterion-scores-report`` (0.4.0 or later). Without it

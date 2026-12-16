@@ -7,10 +7,11 @@ learner: ``auto_assessment_scores.data`` for Muzzy Lane criteria and
 the reports do not have: the visibility filter, the Show Results setting,
 states, sub-competency grouping and the pass result.
 
-The caller has already checked access and the course flag.
+The caller has already checked access.
 """
 
 import logging
+import re
 
 from django.conf import settings
 from django.urls import reverse
@@ -26,6 +27,7 @@ AUTO_CATEGORY = "lti_consumer"
 MANUAL_CATEGORY = "openassessment"
 SUBSECTION_CATEGORY = "sequential"
 LTI_1P3 = "lti_1p3"
+CAPSTONE_WORD = "capstone"
 
 
 def _ora_learner():
@@ -94,7 +96,7 @@ def jump_url(course_key, block_id):
     return getattr(settings, "LMS_ROOT_URL", "").rstrip("/") + path
 
 
-def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None, scored_at=None):
+def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None, scored_at=None, cancelled_at=None):
     block_id = str(block.location)
     return {
         "id": block_id,
@@ -106,8 +108,17 @@ def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None,
         "state": state,
         "submitted_at": submitted_at,
         "scored_at": scored_at,
+        "cancelled_at": cancelled_at,
         "criteria": criteria,
     }
+
+
+GRADE_PREFIX = re.compile(r"^\s*grade\s*:\s*", re.IGNORECASE)
+
+
+def strip_grade_prefix(label):
+    """Return the Muzzy Lane criterion label without its leading "grade:"."""
+    return GRADE_PREFIX.sub("", label or "")
 
 
 def auto_assessments(course, student, pairs, threshold):
@@ -123,21 +134,25 @@ def auto_assessments(course, student, pairs, threshold):
         return []
     wanted = {str(block.location) for block, _subsection in pairs}
     columns = [c for c in auto_data.get_columns(course.id, course=course) if c["block_id"] in wanted]
-    cells, dates = auto_data.get_cells(columns, [student], threshold)
+    external_ids = auto_data.external_ids_for([student])
+    cells, dates = auto_data.get_cells(columns, [student], threshold, external_ids=external_ids)
     user_cells, user_dates = cells[student.id], dates[student.id]
 
     criteria_by_block = {}
+    is_overall = auto_data.overall_rule(course)
     scored = set()
     for column, cell in zip(columns, user_cells):
         criteria_by_block.setdefault(column["block_id"], []).append({
-            "title": column["criterion"],
+            "title": column["criterion"] if column.get("overall") else strip_grade_prefix(column["criterion"]),
             "description": "",
             "percent": cell["percent"] if cell else None,
             "demonstrated": None if cell is None else cell["status"] == STATUS_DEMONSTRATED,
         })
         if cell is not None:
             scored.add(column["block_id"])
-    pending = auto_data.get_pending_blocks([c for c in columns if c["block_id"] not in scored], student)
+    pending = auto_data.get_pending_blocks(
+        [c for c in columns if c["block_id"] not in scored], student, external_ids=external_ids,
+    )
 
     entries = []
     for block, subsection in pairs:
@@ -153,8 +168,10 @@ def auto_assessments(course, student, pairs, threshold):
                 course.id, block, subsection, state, criteria_by_block[block_id],
                 scored_at=user_dates.get(block_id) if state == summary.STATE_SCORED else None,
             )
+            entry["overall"] = is_overall(block)
         elif getattr(block, "has_score", False) and getattr(block, "lti_version", "") == LTI_1P3:
             entry = _entry(course.id, block, subsection, summary.STATE_NOT_ATTEMPTED, None)
+            entry["overall"] = is_overall(block)
         else:
             continue
         entries.append((block, entry))
@@ -189,8 +206,14 @@ def manual_assessments(course, student, pairs, threshold):
         entries.append((block, _entry(
             course.id, block, subsection, result["state"], criteria,
             submitted_at=result["submitted_at"], scored_at=result["scored_at"],
+            cancelled_at=result.get("cancelled_at"),
         )))
     return entries
+
+
+def is_unattempted_capstone(entry):
+    """Return whether ``entry`` is a capstone (its title has the word "capstone") the learner has not attempted."""
+    return entry["state"] == summary.STATE_NOT_ATTEMPTED and CAPSTONE_WORD in entry["title"].lower()
 
 
 def build_payload(course, student, is_staff_view):
@@ -212,6 +235,7 @@ def build_payload(course, student, is_staff_view):
         group = summary.build_group(kind, [
             summary.build_assessment(entry, hidden=not results_available(block, is_staff_view))
             for block, entry in entries
+            if not is_unattempted_capstone(entry)
         ])
         if group is not None:
             groups.append(group)

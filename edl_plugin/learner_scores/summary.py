@@ -12,6 +12,7 @@ STATE_WAITING = "waiting"
 STATE_NOT_ATTEMPTED = "not_attempted"
 STATE_CANCELLED = "cancelled"
 STATE_HIDDEN = "hidden"
+HIDDEN_STATES = (STATE_SCORED, STATE_WAITING)
 
 RESULT_PASSED = "passed"
 RESULT_NOT_YET_PASSED = "not_yet_passed"
@@ -60,13 +61,15 @@ def build_assessment(entry, hidden=False):
     Return the response item for one assessment.
 
     ``entry`` is ``{"id", "title", "sub_competency": {"id", "title"}, "url", "state",
-    "submitted_at", "scored_at", "criteria"}``. ``criteria`` is a list of
+    "submitted_at", "scored_at", "cancelled_at", "criteria"}``. ``cancelled_at`` is optional. ``overall`` is
+    optional: true when the assessment shows one overall score and no criteria. ``criteria`` is a list of
     ``{"title", "description", "percent", "demonstrated"}``, or ``None`` when the
     criteria are not known yet (an auto assessment nobody has launched).
 
     ``hidden`` is set when the Show Results setting hides results from this
-    viewer. The state becomes ``hidden`` and every score, count, result and the
-    scored date are removed.
+    viewer. Every score, count, result and the scored date are removed. A ``scored``
+    or ``waiting`` assessment becomes ``hidden``. A ``not_attempted`` or ``cancelled``
+    one keeps its state, so the learner still sees that nothing was done.
     """
     criteria = entry.get("criteria")
     known = criteria is not None
@@ -76,10 +79,12 @@ def build_assessment(entry, hidden=False):
         "id": entry["id"],
         "title": entry["title"],
         "sub_competency": entry["sub_competency"],
-        "state": STATE_HIDDEN if hidden else entry["state"],
+        "state": STATE_HIDDEN if hidden and entry["state"] in HIDDEN_STATES else entry["state"],
         "submitted_at": iso(entry.get("submitted_at")),
         "scored_at": None if hidden else iso(entry.get("scored_at")),
+        "cancelled_at": iso(entry.get("cancelled_at")),
         "url": entry["url"],
+        "overall": bool(entry.get("overall")),
         "criteria_total": len(criteria) if known else None,
         "demonstrated": None if hidden else sum(1 for flag in flags if flag is True),
         "result": None if hidden else assessment_result(flags),

@@ -53,7 +53,6 @@ def _install_platform_stubs():
     _stub("lms.djangoapps.course_home_api.utils", get_course_or_403=lambda *args, **kwargs: None)
     _stub("lms.djangoapps.course_blocks.api", get_course_blocks=lambda *args, **kwargs: [])
     _stub("common.djangoapps.student.models", CourseEnrollment=_CourseEnrollment)
-    _stub("openedx.core.djangoapps.waffle_utils", CourseWaffleFlag=_CourseWaffleFlag)
     _stub("xmodule.modulestore.django", modulestore=lambda: None)
     _stub("xmodule.graders", ShowCorrectness=_ShowCorrectness)
 
@@ -63,18 +62,6 @@ class _CourseEnrollment:
 
     @classmethod
     def is_enrolled(cls, user, course_key):
-        return False
-
-
-class _CourseWaffleFlag:
-    """Stand-in for ``CourseWaffleFlag``: off unless a test turns it on."""
-
-    def __init__(self, name, module_name, log_prefix=""):
-        self.name = name
-        self.module_name = module_name
-        self.log_prefix = log_prefix
-
-    def is_enabled(self, course_key=None):
         return False
 
 

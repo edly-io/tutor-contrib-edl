@@ -1,6 +1,6 @@
 """
 Tests for the learner score endpoint: authentication, own data only, staff access,
-masquerade, enrollment, the course flag and what the response may hold.
+masquerade, enrollment and what the response may hold.
 
 The platform access functions are replaced with fakes that follow the LMS rules
 the view relies on: ``has_access`` denies staff access while the masquerade
@@ -25,13 +25,13 @@ UNKNOWN_COURSE_ID = "course-v1:EDL+Nope+2026"
 
 @pytest.fixture
 def lms(monkeypatch, db):
-    """Fake LMS state. Tests change ``staff``, ``enrolled``, ``flag`` and ``masquerade_as``."""
+    """Fake LMS state. Tests change ``staff``, ``enrolled`` and ``masquerade_as``."""
     users = get_user_model().objects
     state = SimpleNamespace(
         learner=users.create(username="learner", email="learner@example.com", first_name="Lea"),
         other=users.create(username="other", email="other@example.com"),
         staff_user=users.create(username="staff", email="staff@example.com"),
-        staff=set(), enrolled=set(), flag=True, masquerade_as=None, no_load=set(),
+        staff=set(), enrolled=set(), masquerade_as=None, no_load=set(),
         payload_calls=[], store_calls=[],
     )
     state.staff.add(state.staff_user.id)
@@ -73,7 +73,6 @@ def lms(monkeypatch, db):
     monkeypatch.setattr(views, "get_course_or_403", get_course_or_403)
     monkeypatch.setattr(views.CourseEnrollment, "is_enrolled", classmethod(
         lambda cls, user, course_key: user.id in state.enrolled))
-    monkeypatch.setattr(views, "learner_scores_enabled", lambda course_key: state.flag)
     monkeypatch.setattr(views, "modulestore", modulestore)
     monkeypatch.setattr(views.service, "build_payload", build_payload)
     return state
@@ -229,21 +228,9 @@ def test_staff_viewing_as_generic_learner_gets_own_data_as_a_learner(lms):
     assert lms.payload_calls == [(lms.staff_user.id, False)]
 
 
-# --- course flag ---------------------------------------------------------------------------------
+# --- access ---------------------------------------------------------------------------------------
 
-def test_flag_off_returns_disabled_without_reading_scores(lms):
-    lms.flag = False
-
-    response = _get(lms.learner)
-
-    assert response.status_code == 200
-    assert _body(response) == {"enabled": False, "groups": []}
-    assert not lms.payload_calls
-    assert not lms.store_calls
-
-
-def test_flag_is_checked_after_access(lms):
-    lms.flag = False
+def test_not_enrolled_learner_gets_403(lms):
     lms.enrolled.discard(lms.learner.id)
 
     assert _get(lms.learner).status_code == 403
@@ -253,15 +240,6 @@ def test_course_missing_from_modulestore_gets_404(lms, monkeypatch):
     monkeypatch.setattr(views, "modulestore", lambda: SimpleNamespace(get_course=lambda key, depth=None: None))
 
     assert _get(lms.learner).status_code == 404
-
-
-def test_toggle_reads_the_course_flag(monkeypatch):
-    from edl_plugin.learner_scores import toggles  # pylint: disable=import-outside-toplevel
-
-    assert toggles.LEARNER_SCORES.name == "edl_plugin.learner_scores"
-    assert toggles.learner_scores_enabled(COURSE_ID) is False
-    monkeypatch.setattr(toggles.LEARNER_SCORES, "is_enabled", lambda course_key=None: course_key == COURSE_ID)
-    assert toggles.learner_scores_enabled(COURSE_ID) is True
 
 
 # --- response content ----------------------------------------------------------------------------
@@ -276,7 +254,6 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
     monkeypatch.setattr(views, "setup_masquerade", lambda request, key, staff_access=False: (None, request.user))
     monkeypatch.setattr(views, "get_course_or_403", lambda *a, **k: None)
     monkeypatch.setattr(views.CourseEnrollment, "is_enrolled", classmethod(lambda cls, user, key: True))
-    monkeypatch.setattr(views, "learner_scores_enabled", lambda key: True)
 
     def block(category, location, name, **fields):
         return SimpleNamespace(category=category, location=location, display_name=name,
@@ -294,10 +271,11 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
     monkeypatch.setattr(service.auto_data, "get_columns", lambda key, course=None: [
         {"competency": "Course", "block_id": "a1", "assessment": "Auto", "criterion": "C1", "line_item_ids": [1]},
     ])
-    monkeypatch.setattr(service.auto_data, "get_cells", lambda columns, users, threshold: (
+    monkeypatch.setattr(service.auto_data, "get_cells", lambda columns, users, threshold, external_ids=None: (
         {users[0].id: [{"percent": 80, "status": "demonstrated"}]}, {users[0].id: {}},
     ))
-    monkeypatch.setattr(service.auto_data, "get_pending_blocks", lambda columns, user: set())
+    monkeypatch.setattr(service.auto_data, "get_pending_blocks", lambda columns, user, external_ids=None: set())
+    monkeypatch.setattr(service.auto_data, "external_ids_for", lambda users: {})
     ora = SimpleNamespace(get_learner_assessments=lambda course, user, allowed, threshold: [
         {"block_id": "m1", "state": "not_attempted", "submitted_at": None, "scored_at": None,
          "criteria": [{"title": "Paraphrasing", "description": "", "demonstrated": None}]},

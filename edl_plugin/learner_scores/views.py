@@ -23,7 +23,6 @@ from lms.djangoapps.courseware.masquerade import setup_masquerade
 from xmodule.modulestore.django import modulestore
 
 from . import service
-from .toggles import learner_scores_enabled
 
 
 def _authentication_classes():
@@ -59,8 +58,7 @@ class LearnerScoresView(APIView):
 
     **Responses**
 
-    * 200: the results. ``{"enabled": false, "groups": []}`` when the
-      ``edl_plugin.learner_scores`` course flag is off.
+    * 200: the results.
     * 401: not signed in.
     * 403: no access to the course, or not enrolled (course staff are exempt).
     * 404: bad or unknown course id, or another user's id without staff access.
@@ -120,9 +118,6 @@ class LearnerScoresView(APIView):
         get_course_or_403(student, "load", course_key, check_if_enrolled=False)
         if not is_staff and not CourseEnrollment.is_enrolled(student, course_key):
             raise PermissionDenied("User not enrolled.")
-
-        if not learner_scores_enabled(course_key):
-            return Response({"enabled": False, "groups": []})
 
         course = modulestore().get_course(course_key, depth=None)
         if course is None:

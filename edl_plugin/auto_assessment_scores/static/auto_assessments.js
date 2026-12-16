@@ -6,12 +6,15 @@
 
   var PAGE_SIZES = [10, 25, 50];
   var NO_ATTEMPT = 'No attempt yet';
+  var PASSED = 'Demonstrated';
+  var NOT_YET_PASSED = 'Not Yet';
+  var INTRO = 'A competency is represented as a course. Each course has multiple sections, and each section has a sub-competency. Each sub-competency is evaluated against multiple criteria. Below is the breakdown of the result for every criterion.';
   var BASE_TITLE = 'Auto Assessments';
   var FONT_LINK_ID = 'edl-inter-font';
   var FONT_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
   // Column widths in px, used for the table's minimum width so many assessments scroll sideways.
   var LEARNER_WIDTH = 200;
-  var DATE_WIDTH = 96;
+  var DATE_WIDTH = 128;  // holds the Demonstrated / Not Yet chip
   var CRITERION_MIN_WIDTH = 136;
 
   var state = {page: 1, pageSize: 10, q: '', assessment: '', loaded: false, requestId: 0, timer: null, courseName: ''};
@@ -126,8 +129,7 @@
   function setHeading(payload) {
     if (payload.columns.length) { state.courseName = payload.columns[0].competency || ''; }
     els.title.textContent = state.courseName ? BASE_TITLE + ' for ' + state.courseName : BASE_TITLE;
-    els.intro.textContent = 'Scores for each learning criterion. A criterion is Demonstrated at ' +
-      payload.threshold + '% or more.';
+    els.intro.textContent = INTRO;
   }
 
   // Rebuilt on every response so the counts stay current. The selected option is kept.
@@ -150,8 +152,20 @@
     return box;
   }
 
-  function dateCell(info) {
+  // Demonstrated when every criterion is demonstrated, Not Yet when any is not, none while some have no score.
+  function skillResult(cells) {
+    if (cells.some(function (cell) { return cell !== null && cell.status !== 'demonstrated'; })) {
+      return NOT_YET_PASSED;
+    }
+    return cells.every(function (cell) { return cell !== null; }) ? PASSED : '';
+  }
+
+  function dateCell(info, cells) {
     var td = el('td', 'edl-aa-date edl-aa-group-start');
+    var result = skillResult(cells);
+    if (result) {
+      td.appendChild(el('span', 'edl-aa-chip ' + (result === PASSED ? 'edl-aa-chip-passed' : 'edl-aa-chip-not-yet'), result));
+    }
     td.appendChild(el('div', 'edl-aa-date-text', info.date));
     if (info.note) { td.appendChild(el('div', 'edl-aa-date-note', info.note)); }
     return td;
@@ -182,7 +196,7 @@
     return th;
   }
 
-  // Splits the flat column list into one block per assessment: {id, name, start, count}.
+  // Splits the flat column list into one block per assessment: {id, name, start, count, overall}.
   function groupColumns(columns) {
     var blocks = [];
     columns.forEach(function (c, idx) {
@@ -190,7 +204,7 @@
       if (last && last.id === c.block_id) {
         last.count += 1;
       } else {
-        blocks.push({id: c.block_id, name: c.assessment, start: idx, count: 1});
+        blocks.push({id: c.block_id, name: c.assessment, start: idx, count: 1, overall: c.overall === true});
       }
     });
     return blocks;
@@ -206,7 +220,7 @@
     return colgroup;
   }
 
-  function buildHead(columns, blocks) {
+  function buildHead(columns, blocks, threshold) {
     var head = el('thead');
     var row1 = el('tr');
     var row2 = el('tr');
@@ -218,12 +232,18 @@
 
     blocks.forEach(function (block) {
       var group = el('th', 'edl-aa-group');
-      group.appendChild(el('span', 'edl-aa-group-title', block.name));
+      var text = el('div', 'edl-aa-group-text');
+      text.appendChild(el('span', 'edl-aa-group-title', block.name));
+      text.appendChild(el('div', 'edl-aa-goal', block.overall
+        ? 'Goal: Score ' + threshold + '% or higher on the overall score.'
+        : 'Goal: Score ' + threshold + '% or higher on each criterion below.'));
+      group.appendChild(text);
       group.colSpan = block.count + 1;  // plus the "Attempt date" column
       group.scope = 'colgroup';
       row1.appendChild(group);
 
-      var dateHead = el('th', 'edl-aa-date-head edl-aa-group-start', 'Attempt date');
+      var dateHead = el('th', 'edl-aa-date-head edl-aa-group-start', 'Skill status');
+      dateHead.setAttribute('aria-label', 'Skill status and attempt date');
       dateHead.scope = 'col';
       row2.appendChild(dateHead);
       for (var n = block.start; n < block.start + block.count; n += 1) {
@@ -249,7 +269,7 @@
         tr.appendChild(none);
         return;
       }
-      tr.appendChild(dateCell(info));
+      tr.appendChild(dateCell(info, learner.cells.slice(block.start, block.start + block.count)));
       for (var n = block.start; n < block.start + block.count; n += 1) {
         tr.appendChild(scoreCell(learner.cells[n]));
       }
@@ -275,7 +295,7 @@
     table.style.minWidth = (LEARNER_WIDTH + blocks.length * DATE_WIDTH +
       payload.columns.length * CRITERION_MIN_WIDTH) + 'px';
     table.appendChild(buildColgroup(blocks));
-    table.appendChild(buildHead(payload.columns, blocks));
+    table.appendChild(buildHead(payload.columns, blocks, payload.threshold));
 
     var body = el('tbody');
     payload.learners.forEach(function (learner) { body.appendChild(buildRow(learner, blocks)); });

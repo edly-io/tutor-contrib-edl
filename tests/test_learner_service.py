@@ -305,6 +305,7 @@ def test_cancelled_manual_submission_has_no_scores_or_result(monkeypatch):
     submitted = datetime(2026, 10, 20, 11, 2, 10, tzinfo=timezone.utc)
     _fake_ora(monkeypatch, [
         {"block_id": "m1", "state": "cancelled", "submitted_at": submitted, "scored_at": None,
+         "cancelled_at": submitted + timedelta(days=2),
          "criteria": [{"title": "Paraphrasing", "description": "Paraphrases concerns", "demonstrated": None},
                       {"title": "Summarizing", "description": "", "demonstrated": None}]},
         {"block_id": "m2", "state": "scored", "submitted_at": submitted, "scored_at": submitted,
@@ -316,6 +317,7 @@ def test_cancelled_manual_submission_has_no_scores_or_result(monkeypatch):
     item = group["assessments"][0]
     assert item["state"] == "cancelled"
     assert (item["result"], item["scored_at"], item["demonstrated"]) == (None, None, 0)
+    assert item["cancelled_at"] == "2026-10-22T11:02:10Z"
     assert item["criteria"] == [
         {"title": "Paraphrasing", "description": "Paraphrases concerns", "percent": None, "demonstrated": None},
         {"title": "Summarizing", "description": "", "percent": None, "demonstrated": None},
@@ -395,3 +397,130 @@ def test_payload_course_threshold_and_empty_groups(monkeypatch, settings):
 
 def test_jump_url_reverses_jump_to(monkeypatch):
     assert service.jump_url(COURSE_KEY, "a1") == "https://lms.example.org/courses/{}/jump_to/a1".format(COURSE_KEY)
+
+
+# --- capstones ------------------------------------------------------------------------
+
+def test_unattempted_capstones_are_hidden_but_other_capstones_stay(monkeypatch):
+    skill = _lti("a1", "ASSESSMENT: Listen Actively")
+    skill_open = _lti("a2", "ASSESSMENT: Focus on Solutions")
+    cap_untouched = _lti("a3", "Collaboration Capstone - IT")
+    cap_scored = _lti("a4", "Collaboration CAPSTONE - Healthcare")
+    cap_pending = _lti("a5", "Collaboration Capstone - Construction")
+    course = _course(_seq("s1", "Skills", skill, skill_open), _seq("s2", "Capstones", cap_untouched, cap_scored, cap_pending))
+    _install_auto(
+        monkeypatch, course, [(1, "a1"), (2, "a2"), (3, "a3"), (4, "a4"), (5, "a5")],
+        [_item(10, 1, "A"), _item(20, 2, "B"), _item(30, 3, "C"), _item(40, 4, "D"), _item(50, 5, "E")],
+        [_score(40, EXT, 90, 100), _score(50, EXT, None, None, progress="Pending")],
+    )
+    _visible(monkeypatch, "a1", "a2", "a3", "a4", "a5")
+    _no_ora(monkeypatch)
+
+    items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")["assessments"]
+
+    assert [(item["id"], item["state"]) for item in items] == [
+        ("a1", "not_attempted"), ("a2", "not_attempted"), ("a4", "scored"), ("a5", "waiting"),
+    ]
+
+
+def test_group_disappears_when_only_unattempted_capstones_are_left(monkeypatch):
+    capstone = _ora("m1", "Final Capstone")
+    course = _course(_seq("s1", "Capstone", capstone))
+    _visible(monkeypatch, "m1")
+    _fake_ora(monkeypatch, [
+        {"block_id": "m1", "state": "not_attempted", "submitted_at": None, "scored_at": None,
+         "criteria": [{"title": "Reflects", "description": "", "demonstrated": None}]},
+    ])
+
+    assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
+
+
+def test_manual_capstone_with_a_submission_stays(monkeypatch):
+    capstone = _ora("m1", "Final Capstone")
+    course = _course(_seq("s1", "Capstone", capstone))
+    _visible(monkeypatch, "m1")
+    submitted = datetime(2026, 10, 20, 11, 2, 10, tzinfo=timezone.utc)
+    _fake_ora(monkeypatch, [
+        {"block_id": "m1", "state": "waiting", "submitted_at": submitted, "scored_at": None,
+         "criteria": [{"title": "Reflects", "description": "", "demonstrated": None}]},
+    ])
+
+    items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "manual")["assessments"]
+
+    assert [item["id"] for item in items] == ["m1"]
+
+
+def test_grade_prefix_is_stripped_from_auto_criterion_titles(monkeypatch):
+    block = _lti("a1", "ASSESSMENT: Focus")
+    course = _course(_seq("s1", "Focus", block))
+    _install_auto(
+        monkeypatch, course, [(1, "a1")],
+        [_item(10, 1, "grade: Identify Core Issues"), _item(11, 1, "Grade:  Account for Bias"), _item(12, 1, "Plain")],
+        [_score(10, EXT, 80, 100), _score(11, EXT, 90, 100), _score(12, EXT, 70, 100)],
+    )
+    _visible(monkeypatch, "a1")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert [c["title"] for c in group["assessments"][0]["criteria"]] == [
+        "Identify Core Issues", "Account for Bias", "Plain",
+    ]
+
+
+def test_overall_only_assessment_shows_the_grade_line_and_no_criteria(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    sub = _lti("a1", "ASSESSMENT: Question Assumptions")
+    capstone = _lti("a2", "Critical Thinking Capstone - IT")
+    course = _course(_seq("s1", "Question", sub), _seq("s2", "Capstone", capstone))
+    _install_auto(
+        monkeypatch, course, [(1, "a1"), (2, "a2")],
+        [_item(10, 1, "grade"), _item(11, 1, "grade: Identify assumptions"), _item(12, 1, "grade: Verify information"),
+         _item(20, 2, "grade"), _item(21, 2, "grade: t Identifies core issues")],
+        [_score(10, EXT, 70, 100), _score(11, EXT, 100, 100), _score(12, EXT, 100, 100),
+         _score(20, EXT, 90, 100), _score(21, EXT, 80, 100)],
+    )
+    _visible(monkeypatch, "a1", "a2")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+    items = {item["id"]: item for item in group["assessments"]}
+
+    assert items["a1"]["overall"] is True
+    assert items["a1"]["result"] == "not_yet_passed"
+    assert [(c["title"], c["percent"], c["demonstrated"]) for c in items["a1"]["criteria"]] == [
+        ("Overall score", 70, False),
+    ]
+    assert items["a2"]["overall"] is False
+    assert [c["title"] for c in items["a2"]["criteria"]] == ["t Identifies core issues"]
+
+
+def test_overall_only_assessment_without_a_grade_line_has_unknown_criteria(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    sub = _lti("a1", "ASSESSMENT: Question Assumptions")
+    course = _course(_seq("s1", "Question", sub))
+    _install_auto(monkeypatch, course, [(1, "a1")], [_item(11, 1, "grade: Identify assumptions")], [])
+    _visible(monkeypatch, "a1")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert group["assessments"][0]["state"] == "not_attempted"
+    assert group["assessments"][0]["criteria_total"] is None
+    assert group["assessments"][0]["overall"] is True
+
+
+def test_unlaunched_overall_assessment_is_still_overall_next_to_a_scored_one(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    scored = _lti("a1", "ASSESSMENT: One")
+    unlaunched = _lti("a2", "ASSESSMENT: Two")
+    course = _course(_seq("s1", "One", scored), _seq("s2", "Two", unlaunched))
+    _install_auto(monkeypatch, course, [(1, "a1"), (2, "a2")], [_item(10, 1, "grade")], [_score(10, EXT, 80, 100)])
+    _visible(monkeypatch, "a1", "a2")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert [(item["id"], item["state"], item["overall"]) for item in group["assessments"]] == [
+        ("a1", "scored", True), ("a2", "not_attempted", True),
+    ]
