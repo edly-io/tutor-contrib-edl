@@ -448,3 +448,79 @@ def test_manual_capstone_with_a_submission_stays(monkeypatch):
     items = _group(service.build_payload(course, LEARNER, is_staff_view=False), "manual")["assessments"]
 
     assert [item["id"] for item in items] == ["m1"]
+
+
+def test_grade_prefix_is_stripped_from_auto_criterion_titles(monkeypatch):
+    block = _lti("a1", "ASSESSMENT: Focus")
+    course = _course(_seq("s1", "Focus", block))
+    _install_auto(
+        monkeypatch, course, [(1, "a1")],
+        [_item(10, 1, "grade: Identify Core Issues"), _item(11, 1, "Grade:  Account for Bias"), _item(12, 1, "Plain")],
+        [_score(10, EXT, 80, 100), _score(11, EXT, 90, 100), _score(12, EXT, 70, 100)],
+    )
+    _visible(monkeypatch, "a1")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert [c["title"] for c in group["assessments"][0]["criteria"]] == [
+        "Identify Core Issues", "Account for Bias", "Plain",
+    ]
+
+
+def test_overall_only_assessment_shows_the_grade_line_and_no_criteria(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    sub = _lti("a1", "ASSESSMENT: Question Assumptions")
+    capstone = _lti("a2", "Critical Thinking Capstone - IT")
+    course = _course(_seq("s1", "Question", sub), _seq("s2", "Capstone", capstone))
+    _install_auto(
+        monkeypatch, course, [(1, "a1"), (2, "a2")],
+        [_item(10, 1, "grade"), _item(11, 1, "grade: Identify assumptions"), _item(12, 1, "grade: Verify information"),
+         _item(20, 2, "grade"), _item(21, 2, "grade: t Identifies core issues")],
+        [_score(10, EXT, 70, 100), _score(11, EXT, 100, 100), _score(12, EXT, 100, 100),
+         _score(20, EXT, 90, 100), _score(21, EXT, 80, 100)],
+    )
+    _visible(monkeypatch, "a1", "a2")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+    items = {item["id"]: item for item in group["assessments"]}
+
+    assert items["a1"]["overall"] is True
+    assert items["a1"]["result"] == "not_yet_passed"
+    assert [(c["title"], c["percent"], c["demonstrated"]) for c in items["a1"]["criteria"]] == [
+        ("Overall score", 70, False),
+    ]
+    assert items["a2"]["overall"] is False
+    assert [c["title"] for c in items["a2"]["criteria"]] == ["t Identifies core issues"]
+
+
+def test_overall_only_assessment_without_a_grade_line_has_unknown_criteria(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    sub = _lti("a1", "ASSESSMENT: Question Assumptions")
+    course = _course(_seq("s1", "Question", sub))
+    _install_auto(monkeypatch, course, [(1, "a1")], [_item(11, 1, "grade: Identify assumptions")], [])
+    _visible(monkeypatch, "a1")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert group["assessments"][0]["state"] == "not_attempted"
+    assert group["assessments"][0]["criteria_total"] is None
+    assert group["assessments"][0]["overall"] is True
+
+
+def test_unlaunched_overall_assessment_is_still_overall_next_to_a_scored_one(monkeypatch):
+    monkeypatch.setattr(service.auto_data, "_overall_course_text", lambda: "c-auto")
+    scored = _lti("a1", "ASSESSMENT: One")
+    unlaunched = _lti("a2", "ASSESSMENT: Two")
+    course = _course(_seq("s1", "One", scored), _seq("s2", "Two", unlaunched))
+    _install_auto(monkeypatch, course, [(1, "a1"), (2, "a2")], [_item(10, 1, "grade")], [_score(10, EXT, 80, 100)])
+    _visible(monkeypatch, "a1", "a2")
+    _no_ora(monkeypatch)
+
+    group = _group(service.build_payload(course, LEARNER, is_staff_view=False), "auto")
+
+    assert [(item["id"], item["state"], item["overall"]) for item in group["assessments"]] == [
+        ("a1", "scored", True), ("a2", "not_attempted", True),
+    ]

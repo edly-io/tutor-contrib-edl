@@ -196,7 +196,7 @@
     return th;
   }
 
-  // Splits the flat column list into one block per assessment: {id, name, start, count}.
+  // Splits the flat column list into one block per assessment: {id, name, start, count, overall}.
   function groupColumns(columns) {
     var blocks = [];
     columns.forEach(function (c, idx) {
@@ -204,7 +204,7 @@
       if (last && last.id === c.block_id) {
         last.count += 1;
       } else {
-        blocks.push({id: c.block_id, name: c.assessment, start: idx, count: 1});
+        blocks.push({id: c.block_id, name: c.assessment, start: idx, count: 1, overall: c.overall === true});
       }
     });
     return blocks;
@@ -234,7 +234,9 @@
       var group = el('th', 'edl-aa-group');
       var text = el('div', 'edl-aa-group-text');
       text.appendChild(el('span', 'edl-aa-group-title', block.name));
-      text.appendChild(el('div', 'edl-aa-goal', 'Goal: Score ' + threshold + '% or higher on each criterion below.'));
+      text.appendChild(el('div', 'edl-aa-goal', block.overall
+        ? 'Goal: Score ' + threshold + '% or higher on the overall score.'
+        : 'Goal: Score ' + threshold + '% or higher on each criterion below.'));
       group.appendChild(text);
       group.colSpan = block.count + 1;  // plus the "Attempt date" column
       group.scope = 'colgroup';

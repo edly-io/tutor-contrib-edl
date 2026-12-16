@@ -7,10 +7,11 @@ learner: ``auto_assessment_scores.data`` for Muzzy Lane criteria and
 the reports do not have: the visibility filter, the Show Results setting,
 states, sub-competency grouping and the pass result.
 
-The caller has already checked access and the course flag.
+The caller has already checked access.
 """
 
 import logging
+import re
 
 from django.conf import settings
 from django.urls import reverse
@@ -112,6 +113,14 @@ def _entry(course_key, block, subsection, state, criteria, *, submitted_at=None,
     }
 
 
+GRADE_PREFIX = re.compile(r"^\s*grade\s*:\s*", re.IGNORECASE)
+
+
+def strip_grade_prefix(label):
+    """Return the Muzzy Lane criterion label without its leading "grade:"."""
+    return GRADE_PREFIX.sub("", label or "")
+
+
 def auto_assessments(course, student, pairs, threshold):
     """
     Return ``[(block, entry)]`` for the Muzzy Lane blocks in ``pairs``.
@@ -130,10 +139,11 @@ def auto_assessments(course, student, pairs, threshold):
     user_cells, user_dates = cells[student.id], dates[student.id]
 
     criteria_by_block = {}
+    is_overall = auto_data.overall_rule(course)
     scored = set()
     for column, cell in zip(columns, user_cells):
         criteria_by_block.setdefault(column["block_id"], []).append({
-            "title": column["criterion"],
+            "title": column["criterion"] if column.get("overall") else strip_grade_prefix(column["criterion"]),
             "description": "",
             "percent": cell["percent"] if cell else None,
             "demonstrated": None if cell is None else cell["status"] == STATUS_DEMONSTRATED,
@@ -158,8 +168,10 @@ def auto_assessments(course, student, pairs, threshold):
                 course.id, block, subsection, state, criteria_by_block[block_id],
                 scored_at=user_dates.get(block_id) if state == summary.STATE_SCORED else None,
             )
+            entry["overall"] = is_overall(block)
         elif getattr(block, "has_score", False) and getattr(block, "lti_version", "") == LTI_1P3:
             entry = _entry(course.id, block, subsection, summary.STATE_NOT_ATTEMPTED, None)
+            entry["overall"] = is_overall(block)
         else:
             continue
         entries.append((block, entry))

@@ -44,6 +44,42 @@ def _excluded_labels():
     return {str(label).strip().lower() for label in labels}
 
 
+OVERALL_COURSE_TEXT_SETTING = "EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT"
+OVERALL_CRITERION = "Overall score"
+OVERALL_LABEL = "grade"
+CAPSTONE_WORD = "capstone"
+
+
+def _overall_course_text():
+    """
+    Return the lower-cased text that marks a course as overall score only, or ``""``.
+
+    Read from the Site Configuration of the current site (Django admin, no deploy), then from Django
+    settings. ``configuration_helpers.get_value`` reads only the site configuration, so settings are read here.
+    """
+    value = ""
+    try:
+        from openedx.core.djangoapps.site_configuration import helpers  # pylint: disable=import-outside-toplevel
+
+        value = helpers.get_value(OVERALL_COURSE_TEXT_SETTING, "")
+    except ImportError:
+        pass
+    value = value or getattr(settings, OVERALL_COURSE_TEXT_SETTING, "")
+    return str(value or "").strip().lower()
+
+
+def overall_rule(course):
+    """
+    Return ``is_overall(block)``: whether the block shows one overall score and no criteria.
+
+    True for every block except a capstone (its title has the word "capstone") in a course whose title
+    contains the text in ``EDL_CRITICAL_THINKING_COURSE_TITLE_TEXT``. Always False when that text is empty.
+    """
+    text = _overall_course_text()
+    in_course = bool(text) and text in (course.display_name or "").lower()
+    return lambda block: in_course and CAPSTONE_WORD not in (block.display_name or "").lower()
+
+
 def get_columns(course_key, course=None):
     """
     Return one column per distinct criterion label of each Muzzy Lane block.
@@ -53,6 +89,10 @@ def get_columns(course_key, course=None):
     ignored, and a block left with none is skipped.
     Line items of one block that share a label share a column. Columns are in
     outline order, then by the smallest line item id of the label.
+
+    A block that ``overall_rule`` marks is overall score only: its criterion line items are left out and
+    its ``grade`` line items become one column named "Overall score" with ``"overall": True``. A block
+    without a ``grade`` line item has no columns then.
 
     Every column carries the course display name as its ``competency``: in
     this program the course is the competency, the subsection the sub
@@ -86,8 +126,19 @@ def get_columns(course_key, course=None):
     ).order_by("id")
 
     excluded = _excluded_labels()
+    is_overall = overall_rule(course)
+    overall_configs = {
+        config_id_by_location[str(block.location)]
+        for block in blocks
+        if is_overall(block) and str(block.location) in config_id_by_location
+    }
     items_by_config = {}
+    overall_items = {}
     for item in line_items:
+        if item.lti_configuration_id in overall_configs:
+            if item.label.strip().lower() == OVERALL_LABEL:
+                overall_items.setdefault(item.lti_configuration_id, []).append(item.id)
+            continue
         if item.label.strip().lower() in excluded:
             continue
         items_by_config.setdefault(item.lti_configuration_id, []).append(item)
@@ -95,7 +146,19 @@ def get_columns(course_key, course=None):
     competency = course.display_name or ""
     columns = []
     for block in blocks:
-        items = items_by_config.get(config_id_by_location.get(str(block.location)), [])
+        config_id = config_id_by_location.get(str(block.location))
+        if config_id in overall_configs:
+            if overall_items.get(config_id):
+                columns.append({
+                    "competency": competency,
+                    "block_id": str(block.location),
+                    "assessment": block.display_name or "",
+                    "criterion": OVERALL_CRITERION,
+                    "line_item_ids": overall_items[config_id],
+                    "overall": True,
+                })
+            continue
+        items = items_by_config.get(config_id, [])
         by_label = {}
         for item in items:  # already ordered by id, so dict order is smallest id first
             by_label.setdefault(item.label, []).append(item.id)
