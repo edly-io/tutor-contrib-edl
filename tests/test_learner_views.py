@@ -244,8 +244,9 @@ def test_course_missing_from_modulestore_gets_404(lms, monkeypatch):
 
 # --- response content ----------------------------------------------------------------------------
 
-def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, settings):
-    """Run the real payload builder for one auto and one manual assessment and scan the JSON."""
+@pytest.mark.parametrize("with_auto, kinds", [(True, ["auto"]), (False, ["manual"])])
+def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, settings, with_auto, kinds):
+    """Run the real payload builder for an auto assessment, then for a manual one, and scan the JSON."""
     settings.EDL_AUTO_ASSESSMENT_THRESHOLD = 75
     settings.LMS_ROOT_URL = "https://lms.example.org"
     monkeypatch.undo()  # drop the fake build_payload, then patch the platform again without it
@@ -262,7 +263,7 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
     auto = block("lti_consumer", "a1", "Auto", has_score=True, lti_version="lti_1p3")
     manual = block("openassessment", "m1", "Manual")
     sequential = SimpleNamespace(category="sequential", location="s1", display_name="Listen",
-                                 get_children=lambda: [auto, manual])
+                                 get_children=lambda: [auto, manual] if with_auto else [manual])
     course = SimpleNamespace(category="course", location="root", display_name="Course", id=COURSE_ID,
                              get_children=lambda: [sequential])
     monkeypatch.setattr(views, "modulestore", lambda: SimpleNamespace(get_course=lambda key, depth=None: course))
@@ -286,6 +287,6 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
     text = json.dumps(_body(response))
 
     assert response.status_code == 200
-    assert [g["kind"] for g in _body(response)["groups"]] == ["auto", "manual"]
+    assert [g["kind"] for g in _body(response)["groups"]] == kinds
     for secret in ("learner", "@example.com", "Lea", "username", "email", "\"attempted\"", "\"total\""):
         assert secret not in text

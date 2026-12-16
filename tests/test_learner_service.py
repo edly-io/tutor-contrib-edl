@@ -327,6 +327,41 @@ def test_cancelled_manual_submission_has_no_scores_or_result(monkeypatch):
     assert overview["not_scored"] == 2
 
 
+def test_course_with_auto_assessments_reports_no_practice_ora(monkeypatch):
+    lti, ora = _lti("a1", "ASSESSMENT: Focus"), _ora("m1", "Practice: Focus")
+    course = _course(_seq("s1", "Focus", lti, ora))
+    _install_auto(monkeypatch, course, [], [], [])
+    _visible(monkeypatch, "a1", "m1")
+    calls = _fake_ora(monkeypatch, [_scored_ora("m1")])
+
+    payload = service.build_payload(course, LEARNER, is_staff_view=False)
+
+    assert [g["kind"] for g in payload["groups"]] == ["auto"]
+    assert calls == {}  # the ORA plugin is not even asked
+
+
+def test_practice_ora_stays_out_even_when_the_learner_cannot_see_the_auto_block(monkeypatch):
+    course = _course(_seq("s1", "Focus", _lti("a1", "ASSESSMENT: Focus"), _ora("m1", "Practice: Focus")))
+    _install_auto(monkeypatch, course, [], [], [])
+    _visible(monkeypatch, "m1")
+    _fake_ora(monkeypatch, [_scored_ora("m1")])
+
+    assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
+
+
+def test_ora_stays_when_the_only_lti_blocks_are_not_graded_muzzy_lane_blocks(monkeypatch):
+    ungraded = _lti("a1", "Link", has_score=False)
+    legacy = _lti("a2", "LTI 1.1", lti_version="lti_1p1")
+    course = _course(_seq("s1", "Focus", ungraded, legacy, _ora("m1", "ASSESS: Focus")))
+    _install_auto(monkeypatch, course, [], [], [])
+    _visible(monkeypatch, "a1", "a2", "m1")
+    _fake_ora(monkeypatch, [_scored_ora("m1")])
+
+    payload = service.build_payload(course, LEARNER, is_staff_view=False)
+
+    assert [g["kind"] for g in payload["groups"]] == ["manual"]
+
+
 def test_no_manual_group_without_the_ora_plugin(monkeypatch):
     course = _course(_seq("s1", "Listen", _ora("m1", "M1")))
     _visible(monkeypatch, "m1")

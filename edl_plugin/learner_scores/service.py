@@ -211,6 +211,15 @@ def manual_assessments(course, student, pairs, threshold):
     return entries
 
 
+def has_auto_assessments(pairs):
+    """Return whether ``pairs`` hold a graded LTI 1.3 (Muzzy Lane) block, the blocks that become auto assessments."""
+    return any(
+        block.category == AUTO_CATEGORY and getattr(block, "has_score", False)
+        and getattr(block, "lti_version", "") == LTI_1P3
+        for block, _subsection in pairs
+    )
+
+
 def is_unattempted_capstone(entry):
     """Return whether ``entry`` is a capstone (its title has the word "capstone") the learner has not attempted."""
     return entry["state"] == summary.STATE_NOT_ATTEMPTED and CAPSTONE_WORD in entry["title"].lower()
@@ -226,10 +235,16 @@ def build_payload(course, student, is_staff_view):
     """
     threshold = getattr(settings, "EDL_AUTO_ASSESSMENT_THRESHOLD", DEFAULT_THRESHOLD)
     visible = visible_block_ids(student, course.id)
-    pairs = [pair for pair in assessment_blocks(course) if key_str(pair[0].location) in visible]
+    all_pairs = assessment_blocks(course)
+    pairs = [pair for pair in all_pairs if key_str(pair[0].location) in visible]
+    # ORA blocks next to Muzzy Lane assessments are practice only, so a course with auto assessments reports
+    # only those. Whether it has them does not depend on what this learner can see.
+    kinds = (summary.KIND_AUTO,) if has_auto_assessments(all_pairs) else (summary.KIND_AUTO, summary.KIND_MANUAL)
 
     groups = []
     for kind, build in ((summary.KIND_AUTO, auto_assessments), (summary.KIND_MANUAL, manual_assessments)):
+        if kind not in kinds:
+            continue
         category = AUTO_CATEGORY if kind == summary.KIND_AUTO else MANUAL_CATEGORY
         entries = build(course, student, [p for p in pairs if p[0].category == category], threshold)
         group = summary.build_group(kind, [
