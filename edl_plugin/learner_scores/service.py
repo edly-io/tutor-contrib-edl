@@ -212,12 +212,8 @@ def manual_assessments(course, student, pairs, threshold):
 
 
 def has_auto_assessments(pairs):
-    """Return whether ``pairs`` hold a graded LTI 1.3 (Muzzy Lane) block, the blocks that become auto assessments."""
-    return any(
-        block.category == AUTO_CATEGORY and getattr(block, "has_score", False)
-        and getattr(block, "lti_version", "") == LTI_1P3
-        for block, _subsection in pairs
-    )
+    """Return whether ``pairs`` hold any Muzzy Lane (LTI consumer) block, whatever its settings."""
+    return any(block.category == AUTO_CATEGORY for block, _subsection in pairs)
 
 
 def is_unattempted_capstone(entry):
@@ -237,8 +233,8 @@ def build_payload(course, student, is_staff_view):
     visible = visible_block_ids(student, course.id)
     all_pairs = assessment_blocks(course)
     pairs = [pair for pair in all_pairs if key_str(pair[0].location) in visible]
-    # ORA blocks next to Muzzy Lane assessments are practice only, so a course with auto assessments reports
-    # only those. Whether it has them does not depend on what this learner can see.
+    # ORA blocks next to Muzzy Lane blocks are practice only, so a course with any LTI block reports only the
+    # auto assessments. Whether it has one does not depend on what this learner can see.
     kinds = (summary.KIND_AUTO,) if has_auto_assessments(all_pairs) else (summary.KIND_AUTO, summary.KIND_MANUAL)
 
     groups = []

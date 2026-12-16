@@ -349,17 +349,18 @@ def test_practice_ora_stays_out_even_when_the_learner_cannot_see_the_auto_block(
     assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
 
 
-def test_ora_stays_when_the_only_lti_blocks_are_not_graded_muzzy_lane_blocks(monkeypatch):
+def test_any_lti_block_keeps_the_ora_blocks_out_whatever_its_settings(monkeypatch):
     ungraded = _lti("a1", "Link", has_score=False)
     legacy = _lti("a2", "LTI 1.1", lti_version="lti_1p1")
-    course = _course(_seq("s1", "Focus", ungraded, legacy, _ora("m1", "ASSESS: Focus")))
+    course = _course(_seq("s1", "Focus", ungraded, legacy, _ora("m1", "Practice: Focus")))
     _install_auto(monkeypatch, course, [], [], [])
     _visible(monkeypatch, "a1", "a2", "m1")
-    _fake_ora(monkeypatch, [_scored_ora("m1")])
+    calls = _fake_ora(monkeypatch, [_scored_ora("m1")])
 
     payload = service.build_payload(course, LEARNER, is_staff_view=False)
 
-    assert [g["kind"] for g in payload["groups"]] == ["manual"]
+    assert payload["groups"] == []  # neither LTI block is an auto assessment, and the ORA blocks are practice
+    assert calls == {}
 
 
 def test_no_manual_group_without_the_ora_plugin(monkeypatch):
