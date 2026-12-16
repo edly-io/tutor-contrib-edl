@@ -33,7 +33,7 @@ Added
 Changed
 =======
 
-* Leave the ORA blocks out of the learner score response in a course that has a graded Muzzy Lane (LTI 1.3) block, because they are practice there. A course with no such block still reports its ORA blocks as the manual group.
+* Leave the ORA blocks out of the learner score response in a course that has a graded Muzzy Lane (LTI 1.3) block or any auto assessment row, because they are practice there. A course with neither still reports its ORA blocks as the manual group.
 * Write the Attempt Date in the viewer's browser time zone, on screen and in the CSV. The browser sends its time zone as ``tz`` and an unknown or missing value falls back to UTC.
 * Redesign the scores table: one toolbar row (search, assessment, Download CSV), no legend, lighter colours, plain headers without hyphenation, a learner column with a one-line email that shows in full on hover, and faint dividers between criteria with stronger ones between assessments.
 * Show "No attempt yet" instead of "No score" in empty cells. A learner with no attempt in an assessment gets one merged cell across that assessment.

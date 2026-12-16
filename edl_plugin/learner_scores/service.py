@@ -238,15 +238,16 @@ def build_payload(course, student, is_staff_view):
     all_pairs = assessment_blocks(course)
     pairs = [pair for pair in all_pairs if key_str(pair[0].location) in visible]
     # ORA blocks next to Muzzy Lane assessments are practice only, so a course with auto assessments reports
-    # only those. Whether it has them does not depend on what this learner can see.
-    kinds = (summary.KIND_AUTO,) if has_auto_assessments(all_pairs) else (summary.KIND_AUTO, summary.KIND_MANUAL)
+    # only those. A graded LTI 1.3 block decides it whatever this learner can see, and so does any auto row.
+    auto_present = has_auto_assessments(all_pairs)
 
     groups = []
     for kind, build in ((summary.KIND_AUTO, auto_assessments), (summary.KIND_MANUAL, manual_assessments)):
-        if kind not in kinds:
+        if kind == summary.KIND_MANUAL and auto_present:
             continue
         category = AUTO_CATEGORY if kind == summary.KIND_AUTO else MANUAL_CATEGORY
         entries = build(course, student, [p for p in pairs if p[0].category == category], threshold)
+        auto_present = auto_present or (kind == summary.KIND_AUTO and bool(entries))
         group = summary.build_group(kind, [
             summary.build_assessment(entry, hidden=not results_available(block, is_staff_view))
             for block, entry in entries
