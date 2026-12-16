@@ -62,6 +62,10 @@ learner's results.
   submission staff removed, no scores and no result) and ``hidden``.
 * **Content**: only blocks the learner can see (``get_course_blocks``). Scores
   are hidden (``state: "hidden"``) while the Show Results setting hides them.
+* **Practice ORA**: a course with any Muzzy Lane (LTI consumer) block reports only
+  the auto assessments. Its ORA blocks are practice and are left out. A course with
+  no LTI block reports its ORA blocks as the manual group. An LTI block counts
+  whatever its settings are and whatever the learner can see.
 * **Capstones**: an assessment whose title contains the word "capstone" (any
   case) is left out of the response while the learner has not attempted it. Once
   it has any other state it is listed like the rest. The staff tables are not
