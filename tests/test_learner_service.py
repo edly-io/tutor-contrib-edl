@@ -349,20 +349,6 @@ def test_practice_ora_stays_out_even_when_the_learner_cannot_see_the_auto_block(
     assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
 
 
-def test_an_auto_row_from_criteria_also_keeps_the_ora_blocks_out(monkeypatch):
-    # An LTI block that is not a graded LTI 1.3 block can still hold criteria rows, so it still gives an auto group.
-    lti = _lti("a1", "ASSESSMENT: Focus", has_score=False)
-    course = _course(_seq("s1", "Focus", lti, _ora("m1", "Practice: Focus")))
-    _install_auto(monkeypatch, course, [(1, "a1")], [_item(10, 1, "Define")], [_score(10, EXT, 80, 100)])
-    _visible(monkeypatch, "a1", "m1")
-    calls = _fake_ora(monkeypatch, [_scored_ora("m1")])
-
-    payload = service.build_payload(course, LEARNER, is_staff_view=False)
-
-    assert [g["kind"] for g in payload["groups"]] == ["auto"]
-    assert calls == {}
-
-
 def test_ora_stays_when_the_only_lti_blocks_are_not_graded_muzzy_lane_blocks(monkeypatch):
     ungraded = _lti("a1", "Link", has_score=False)
     legacy = _lti("a2", "LTI 1.1", lti_version="lti_1p1")
