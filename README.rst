@@ -64,8 +64,14 @@ learner's results.
   are hidden (``state: "hidden"``) while the Show Results setting hides them.
 * **Practice ORA**: a course with any Muzzy Lane (LTI consumer) block reports only
   the auto assessments. Its ORA blocks are practice and are left out. A course with
-  no LTI block reports its ORA blocks as the manual group. An LTI block counts
-  whatever its settings are and whatever the learner can see.
+  no LTI block reports its assessment ORA blocks as the manual group (see the next
+  point). An LTI block counts whatever its settings are and whatever the learner
+  can see.
+* **Assessment ORA only**: in a course with no LTI block, an ORA block is in the
+  manual group only if its own title or its unit's title starts with ``ASSESS:``
+  (any case, leading spaces ignored). Other ORA blocks, such as the
+  ``SELF-ASSESSMENT: Practice ...`` units, are practice and are left out. The
+  instructor tables are not affected.
 * **Capstones**: an assessment whose title contains the word "capstone" (any
   case) is left out of the response while the learner has not attempted it. Once
   it has any other state it is listed like the rest. The staff tables are not

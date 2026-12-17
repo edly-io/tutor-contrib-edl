@@ -26,8 +26,10 @@ log = logging.getLogger(__name__)
 AUTO_CATEGORY = "lti_consumer"
 MANUAL_CATEGORY = "openassessment"
 SUBSECTION_CATEGORY = "sequential"
+UNIT_CATEGORY = "vertical"
 LTI_1P3 = "lti_1p3"
 CAPSTONE_WORD = "capstone"
+ASSESSMENT_PREFIX = "assess:"
 
 
 def _ora_learner():
@@ -62,6 +64,31 @@ def assessment_blocks(course):
             walk(child, subsection)
 
     walk(course, None)
+    return found
+
+
+def assessment_ora_ids(course):
+    """
+    Return the ids of the ORA blocks in ``course`` that are real assessments.
+
+    A real assessment has "ASSESS:" at the start of its own title or of its unit's title. Other ORA blocks
+    (for example the "SELF-ASSESSMENT: Practice ..." units) are practice and are left out of the report.
+    """
+    found = set()
+
+    def starts_with_prefix(title):
+        return (title or "").strip().lower().startswith(ASSESSMENT_PREFIX)
+
+    def walk(block, unit_title):
+        if block.category == UNIT_CATEGORY:
+            unit_title = block.display_name
+        titles = (block.display_name, unit_title)
+        if block.category == MANUAL_CATEGORY and any(starts_with_prefix(title) for title in titles):
+            found.add(key_str(block.location))
+        for child in block.get_children():
+            walk(child, unit_title)
+
+    walk(course, "")
     return found
 
 
@@ -236,6 +263,10 @@ def build_payload(course, student, is_staff_view):
     # ORA blocks next to Muzzy Lane blocks are practice only, so a course with any LTI block reports only the
     # auto assessments. Whether it has one does not depend on what this learner can see.
     kinds = (summary.KIND_AUTO,) if has_auto_assessments(all_pairs) else (summary.KIND_AUTO, summary.KIND_MANUAL)
+    # Of the ORA blocks, only the real assessments count. The practice and self-assessment blocks stay out.
+    if summary.KIND_MANUAL in kinds:
+        real_ora = assessment_ora_ids(course)
+        pairs = [p for p in pairs if key_str(p[0].location) in real_ora]
 
     groups = []
     for kind, build in ((summary.KIND_AUTO, auto_assessments), (summary.KIND_MANUAL, manual_assessments)):

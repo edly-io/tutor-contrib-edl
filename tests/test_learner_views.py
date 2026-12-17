@@ -261,7 +261,7 @@ def test_response_holds_no_personal_data_or_class_counts(lms, monkeypatch, setti
                                get_children=lambda: [], **fields)
 
     auto = block("lti_consumer", "a1", "Auto", has_score=True, lti_version="lti_1p3")
-    manual = block("openassessment", "m1", "Manual")
+    manual = block("openassessment", "m1", "ASSESS: Manual")
     sequential = SimpleNamespace(category="sequential", location="s1", display_name="Listen",
                                  get_children=lambda: [auto, manual] if with_auto else [manual])
     course = SimpleNamespace(category="course", location="root", display_name="Course", id=COURSE_ID,
