@@ -363,6 +363,54 @@ def test_any_lti_block_keeps_the_ora_blocks_out_whatever_its_settings(monkeypatc
     assert calls == {}
 
 
+def _unit(location, name, *children):
+    return _blk("vertical", location, name, children=list(children))
+
+
+def test_only_assess_ora_blocks_are_reported_and_practice_blocks_stay_out(monkeypatch):
+    real = _ora("m1", "ASSESS: Gather Information")
+    practice = _ora("m2", "Question 2")
+    sequential = _blk("sequential", "s1", "Gather", children=[
+        _unit("u1", "ASSESS: Gather Information", real),
+        _unit("u2", "SELF-ASSESSMENT: Practice Gather Information", practice),
+    ])
+    course = _course(sequential)
+    _visible(monkeypatch, "m1", "m2")
+    calls = _fake_ora(monkeypatch, [_scored_ora("m1"), _scored_ora("m2")])
+
+    payload = service.build_payload(course, LEARNER, is_staff_view=False)
+
+    assert [a["id"] for a in _group(payload, "manual")["assessments"]] == [service.key_str("m1")]
+    assert calls["args"][1] == {"m1"}  # the ORA plugin is asked only about the real assessment
+
+
+def test_ora_counts_when_only_its_unit_title_starts_with_assess(monkeypatch):
+    block = _ora("m1", "Question 1")
+    course = _course(_blk("sequential", "s1", "Focus", children=[_unit("u1", "ASSESS: Focus", block)]))
+    _visible(monkeypatch, "m1")
+    _fake_ora(monkeypatch, [_scored_ora("m1")])
+
+    assert len(_group(service.build_payload(course, LEARNER, is_staff_view=False), "manual")["assessments"]) == 1
+
+
+def test_assess_prefix_ignores_case_and_leading_spaces():
+    course = _course(_blk("sequential", "s1", "Focus", children=[
+        _unit("u1", "  assess: Focus", _ora("m1", "x")),
+        _unit("u2", "SELF-ASSESSMENT: Practice", _ora("m2", "Question 2")),
+        _unit("u3", "Reassess: Focus", _ora("m3", "Question 2")),
+    ]))
+
+    assert service.assessment_ora_ids(course) == {"m1"}
+
+
+def test_course_with_only_practice_ora_blocks_has_no_manual_group(monkeypatch):
+    course = _course(_seq("s1", "Practice", _ora("m1", "Question 2")))
+    _visible(monkeypatch, "m1")
+    _fake_ora(monkeypatch, [_scored_ora("m1")])
+
+    assert service.build_payload(course, LEARNER, is_staff_view=False)["groups"] == []
+
+
 def test_no_manual_group_without_the_ora_plugin(monkeypatch):
     course = _course(_seq("s1", "Listen", _ora("m1", "M1")))
     _visible(monkeypatch, "m1")
@@ -398,7 +446,7 @@ def _scored_ora(block_id):
     ("always", None, False, False),
 ])
 def test_show_results_setting_hides_scores(monkeypatch, show, due, staff_view, hidden):
-    block = _ora("m1", "M1", show_correctness=show, due=due)
+    block = _ora("m1", "ASSESS: M1", show_correctness=show, due=due)
     course = _course(_seq("s1", "Listen", block))
     _visible(monkeypatch, "m1")
     _fake_ora(monkeypatch, [_scored_ora("m1")])
@@ -460,7 +508,7 @@ def test_unattempted_capstones_are_hidden_but_other_capstones_stay(monkeypatch):
 
 
 def test_group_disappears_when_only_unattempted_capstones_are_left(monkeypatch):
-    capstone = _ora("m1", "Final Capstone")
+    capstone = _ora("m1", "ASSESS: Final Capstone")
     course = _course(_seq("s1", "Capstone", capstone))
     _visible(monkeypatch, "m1")
     _fake_ora(monkeypatch, [
@@ -472,7 +520,7 @@ def test_group_disappears_when_only_unattempted_capstones_are_left(monkeypatch):
 
 
 def test_manual_capstone_with_a_submission_stays(monkeypatch):
-    capstone = _ora("m1", "Final Capstone")
+    capstone = _ora("m1", "ASSESS: Final Capstone")
     course = _course(_seq("s1", "Capstone", capstone))
     _visible(monkeypatch, "m1")
     submitted = datetime(2026, 10, 20, 11, 2, 10, tzinfo=timezone.utc)
