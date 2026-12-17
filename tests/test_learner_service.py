@@ -403,6 +403,18 @@ def test_assess_prefix_ignores_case_and_leading_spaces():
     assert service.assessment_ora_ids(course) == {"m1"}
 
 
+def test_ora_edge_cases_in_the_assessment_filter():
+    untitled = _ora("m1", None)
+    course = _course(_blk("sequential", "s1", "Focus", children=[
+        _unit("u1", None, untitled),
+        _unit("u2", "ASSESS: Two in one unit", _ora("m2", "Question 1"), _ora("m3", "Question 2")),
+        _ora("m4", "ASSESS: Directly under a sequential"),
+        _ora("m5", "Question 2"),
+    ]))
+
+    assert service.assessment_ora_ids(course) == {"m2", "m3", "m4"}
+
+
 def test_course_with_only_practice_ora_blocks_has_no_manual_group(monkeypatch):
     course = _course(_seq("s1", "Practice", _ora("m1", "Question 2")))
     _visible(monkeypatch, "m1")

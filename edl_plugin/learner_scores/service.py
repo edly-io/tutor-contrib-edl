@@ -266,7 +266,7 @@ def build_payload(course, student, is_staff_view):
     # Of the ORA blocks, only the real assessments count. The practice and self-assessment blocks stay out.
     if summary.KIND_MANUAL in kinds:
         real_ora = assessment_ora_ids(course)
-        pairs = [p for p in pairs if p[0].category != MANUAL_CATEGORY or key_str(p[0].location) in real_ora]
+        pairs = [p for p in pairs if key_str(p[0].location) in real_ora]
 
     groups = []
     for kind, build in ((summary.KIND_AUTO, auto_assessments), (summary.KIND_MANUAL, manual_assessments)):
